@@ -1,0 +1,16 @@
+cc -std=c11 -g -Wall -Wextra -Wpedantic -Werror -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -I. memory.c local.c objects.c dispatch.c tests/test_win16.c -o "build/san-win16"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "build/san-win16"
+ok segments                   34 assertions
+ok global_basic               89 assertions
+ok global_locks_resize        537 assertions
+ok allocator_fragmentation    32 assertions
+ok local_heaps                32 assertions
+ok strings                    15 assertions
+ok modules_tasks              32 assertions
+ok pascal_kernel              22 assertions
+ok adapter_and_traps          32 assertions
+ok id_capacity                16386 assertions
+PASS 10 groups; 17211 assertions
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "build/san-win16" stress
+ok stress                     401558 assertions
+PASS 1 groups; 401558 assertions

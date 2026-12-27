@@ -1,0 +1,7 @@
+dispatch.c:77:6: error: misleading indentation; statement is not part of the previous 'for' [-Werror,-Wmisleading-indentation]
+   77 |     }return w16i_set(v,W16_E_TABLE);
+      |      ^
+dispatch.c:73:5: note: previous statement is here
+   73 |     for(unsigned i=0;i<W16_MAX_HOOKS;++i)if(!v->hooks[i].module){
+      |     ^
+1 error generated.

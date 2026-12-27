@@ -1,0 +1,18 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer  ne.c ne_resources.c tests/fixture.c tests/test_resources.c -o "build/test-resources"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/test-resources"
+NE resource decoders: 69 checks passed
+cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -O2  ne.c tests/test_ne.c tests/fixture.c -o "build/test-ne"
+"build/test-ne"
+NE tests: 1024 checks passed
+cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer  ne.c tests/test_ne.c tests/fixture.c -o "build/test-san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/test-san"
+NE tests: 1024 checks passed
+cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer  ne.c tests/mutate.c tests/fixture.c -o "build/mutate-san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/mutate-san"
+NE corpus: 24000 synthetic mutations, 9967 parsed, 9408 loaded
+cc -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -O2  ne.c tests/test_probe.c -o "build/test-probe"
+"build/test-probe" "build/PROBE.EXE"
+PROBE.EXE: two mapped segments, KERNEL.3 relocated, stack and DGROUP ready (no execution)
+build/combined-arm64.o: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+AArch64 relocatable: no unresolved symbols
+fdace12073748e838f3b2fa7c077a0bdfa36c276d539ab5aebc455567dacf5b7  build/PROBE.EXE

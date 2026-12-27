@@ -1,0 +1,4 @@
+PASS original NE program: 14 guest instructions, 5 cooperative slices, KERNEL.GetVersion=0x05000a03, USER.MessageBox=IDOK
+PASS guest memory, Pascal stack restored, window focus/pixels, text='HELLO FROM WIN16'
+PASS original NE program: 14 guest instructions, 5 cooperative slices, KERNEL.GetVersion=0x05000a03, USER.MessageBox=IDOK
+PASS guest memory, Pascal stack restored, window focus/pixels, text='HELLO FROM WIN16'

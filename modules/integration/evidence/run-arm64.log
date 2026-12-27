@@ -1,0 +1,3 @@
+/tmp/tmp.lLsKo7Sgax/probe.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+INH_ARM64: NE load + far call + KERNEL.GetVersion + USER.MessageBox + framebuffer + scheduler PASS
+INH_ARM64: 14 x86 guest instructions, 5 cooperative slices, stack restored, 2 imports, pixel checks PASS

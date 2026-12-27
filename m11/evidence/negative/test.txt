@@ -1,0 +1,1 @@
+PASS unarmed BRK #0x362 caught by own EL1 vector; no ERET or normal kernel success after fatal

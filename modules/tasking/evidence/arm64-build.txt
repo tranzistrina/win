@@ -1,0 +1,3 @@
+/tmp/win-task-arm64.o: ELF 64-bit LSB relocatable, ARM aarch64, version 1 (SYSV), not stripped
+  Class:                             ELF64
+  Machine:                           AArch64

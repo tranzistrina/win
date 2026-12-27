@@ -1,0 +1,10 @@
+PASS fairness, lifecycle, stale handle
+PASS event before wait, event wake, masked bits
+PASS sleeping/timeout across UINT64 wrap
+PASS capacity, invalid action quarantine, reentrancy, validation
+PASS generation retirement
+PASS fairness, lifecycle, stale handle
+PASS event before wait, event wake, masked bits
+PASS sleeping/timeout across UINT64 wrap
+PASS capacity, invalid action quarantine, reentrancy, validation
+PASS generation retirement

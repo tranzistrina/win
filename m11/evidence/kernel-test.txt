@@ -1,0 +1,5 @@
+PASS native framebuffer after successful ExitBootServices
+PASS EL1 own 2048-byte vector table, VBAR readback, SPSEL=1, DAIF masked
+PASS BRK ESR=0xf2000361 ELR=0x4e6b51d0 SPSR=0x600003c5; ERET restored sampled GPRs + NZCV
+PASS virtual generic timer masked (NO IRQ), 62500000 Hz; ticks [(312500, 314959), (1250000, 1260380)]
+PASS allocator, VBAR, BRK/ERET and masked timer on framebuffer + raw UART

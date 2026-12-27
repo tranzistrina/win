@@ -1,0 +1,2 @@
+PASS invalid proposal rejected before TTBR0 commit; TTBR unchanged; BRK and timer remain working
+PASS native framebuffer after successful ExitBootServices

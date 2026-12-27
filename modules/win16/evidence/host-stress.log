@@ -1,0 +1,3 @@
+"build/test-win16" stress
+ok stress                     401558 assertions
+PASS 1 groups; 401558 assertions

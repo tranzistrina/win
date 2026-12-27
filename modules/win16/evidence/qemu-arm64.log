@@ -1,0 +1,1 @@
+W16 ARM64: PASS; segments, GlobalAlloc/Lock, guest writes, lstrlen, stale handles
