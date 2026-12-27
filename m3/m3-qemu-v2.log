@@ -1,0 +1,4 @@
+PASS SATA /APPS optical launch: 76 guest read operations, zero writes
+PASS GICv2: periodic timer during idle desktop and blocked guest; safe F10 shutdown
+PASS 5 original NE apps selected by real keys, 6 launches, 5 normal exits, reopen + Escape, 6 cleanup/returns
+PASS actual QMP keyboard -> xHCI -> selection/launch vs guest Win16 callbacks; checked GOP selection highlight and original WM_PAINT pixel

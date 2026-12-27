@@ -83,3 +83,8 @@ python3 tests/qemu_smoke.py
 
 Для реализации использованы открытые интерфейсы [UEFI Specification](https://uefi.org/specifications) ([GOP и консоль](https://uefi.org/specs/UEFI/2.10/12_Protocols_Console_Support.html)), [формат Microsoft PE/COFF](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) и публичный формат FAT. **Исторические исходники, бинарные файлы, шрифты или ресурсы Microsoft/IBM не использовались и не включены.** Названия третьих сторон упоминаются только для обозначения целевой совместимости. Собственные материалы распространяются по обычной [MIT](LICENSE); [NO_CLAUDE](NO_CLAUDE.md) — отдельная просьба автора, не дополнительное условие лицензии.
 
+
+
+## M3 — unified ARM64 desktop (QEMU)
+
+[Unified M3 source, tests and compressed boot ISO](m3/README.md): five original Win16 NE programs selected interactively, periodic GICv2/v3 hardware IRQs, SATA/ISO9660 read-only optical launch and real virtual USB keyboard in ARM64 QEMU. This unified image is not yet verified in VMware Fusion. [Separate crash-consistent persistence module](modules/persist/README.md) passed two independent QEMU boots; it is not integrated into the desktop ISO.

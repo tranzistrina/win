@@ -1,0 +1,4 @@
+cc -O2 -std=c17 -Wall -Wextra -Wpedantic -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I. -I../window hid.c hid_win16.c hid_wm.c usb_boot.c ../window/wm.c ../window/raster.c tests/test_hid.c -o .build/test_hid_san
+.build/test_hid_san
+PASS deterministic 200000-report and descriptor soak (ok=108578 malformed=84561 rollover=5621 backpressure=1240)
+PASS HID transitions, caps, rollover, detach, atomic backpressure, bounds, descriptors and focused WM delivery
