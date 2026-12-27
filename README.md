@@ -2,7 +2,13 @@
 
 Цель: независимая нативная ARM64 ОС с совместимостью Win16 (не бинарная копия Microsoft Windows 3.1; x86-16 код гостевых программ исполняется интерпретатором). Исторические исходники Microsoft/IBM не использовались.
 
-## Текущий выпуск: M3.4 (27 декабря 2026)
+## Текущий выпуск M4 (27 декабря 2026)
+
+**[M4: исходники, проверенные ISO/VMDK и инструкции](m4/README.md)** · [ISO.gz](m4/dist/inh-desk-arm64-m4.iso.gz) · [VMDK.gz](m4/dist/inh-Desk-M4.vmdk.gz) · [Исходники ZIP](m4/dist/inh-Desk-M4-public-source.zip).
+
+На реальном MacBook Air M5 в Fusion успешно проверены обе формы загрузки, управление мышью, клавиатура, NOTES и безопасное выключение. Отдельный тестовый Win16App 1.4 прошёл меню/About/Alt+A и exit0. [Отдельный защищённый тест Fusion](m4/evidence/real-Fusion-persistence-experimental.txt) записал и восстановил LOG.TXT после холодной загрузки только с новым, специально отмеченным 1 МБ VMDK; обычный M4 остаётся RAM-only. M5 classic GUI разрабатывается отдельно.
+
+## Предыдущий выпуск: M3.4 (27 декабря 2026)
 
 **[Скачать проверенный ARM64 ISO для VMware Fusion](m34/dist/inh-desk-arm64-m34-fusion.iso.gz)** · [Инструкции и исходники](m34/README.md) · [Протокол испытаний на MacBook Air M5](m34/evidence/real-Fusion-acceptance.txt).
 
