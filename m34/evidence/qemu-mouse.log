@@ -1,0 +1,1 @@
+PASS simultaneous USB pointer + keyboard in complete M3: real mouse selection and Open, real guest pointer dispatch, a -> WM_CHAR 61/exit77, mouse Exit, clean SATA/GIC shutdown

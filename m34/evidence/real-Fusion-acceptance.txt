@@ -1,0 +1,12 @@
+Actual MacBook VMware Fusion test, observed by the parent agent, on exact DIAG4 ISO
+SHA-256 58ab4da547f75fac8444d6fb2091599c03fab58d704026711b92596c6809351d.
+PASS: Program Manager displays all five original NE programs.
+PASS: captured keyboard focus, Return launched BITS.EXE exit73.
+PASS: key 2 + Return launched DECI.EXE exit74.
+PASS: key 3 + Return launched FILEPROB.EXE exit42.
+PASS: key 4 + Return launched GDITEST.EXE exit37, guest drawing visible.
+PASS: key 5 + Return launched MSGDEMO.EXE; guest window checkmark and "Application waiting for keyboard" visible. Host Shift+A woke original guest and it exited 77.
+PASS: F10 produced green "Desktop closed - safe to power off".
+Mouse test: clicking DECI row while input grabbed did NOT change selection. Fusion mouse NOT verified; QEMU-only mouse PASS. Do not claim Fusion pointer support.
+Same isolated virtual hardware configuration (physical USB passthrough/autoConnect disabled) as earlier diagnostic observations.
+These are real GUI test observations reported by the parent agent, not a reconstruction from QEMU logs. Source, EFI and ISO bytes were not modified after the verified build.

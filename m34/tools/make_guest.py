@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Original hand-coded x86-16 NE fixtures; no historical executable or source."""
+from pathlib import Path
+import struct
+import sys
+
+def word(x):
+    return struct.pack('<H', x & 0xFFFF)
+
+def build(mode='normal'):
+    code = bytearray()
+    patches=[]
+    imp=bytearray(b'\x00')
+    names={}
+    def name(s):
+        if s not in names:
+            b=s.encode('ascii')
+            names[s]=len(imp)
+            imp.extend(bytes([len(b)])+b)
+        return names[s]
+    mods=[name('USER'),name('GDI'),name('KERNEL')]
+    def emit(b): code.extend(b)
+    def push(x): emit(b'\x68'+word(x))
+    def pushmem(off): emit(b'\xff\x36'+word(off))  # PUSH WORD PTR DS:[off]
+    def pushfar(off): emit(b'\x1e');push(off)      # PUSH DS; PUSH offset
+    def st(axoff,dxoff=None):
+        emit(b'\xa3'+word(axoff))
+        if dxoff is not None:emit(b'\x89\x16'+word(dxoff))
+    def call(mod,ref):
+        ident={'USER':1,'GDI':2,'KERNEL':3}[mod]
+        typ=1 if isinstance(ref,int) else 2
+        target=ref if typ==1 else name(ref)
+        patches.append((len(code)+1, typ, ident,target))
+        emit(b'\x9a\xff\xff\x00\x00')          # relocated CALL FAR seg:off
+
+    # Version and real RCDATA resource access before native USER/GDI drawing.
+    call('KERNEL','GetVersion');st(36,38)
+    push(0);push(0);push(1);push(0);push(10);call('KERNEL','FindResource');st(40)
+    push(0);pushmem(40);call('KERNEL',65);st(42,44)
+    push(0);pushmem(40);call('KERNEL','LoadResource');st(46)
+    pushmem(46);call('KERNEL',62);st(48,50)
+    # ES:BX from far return DX:AX, load first resource word into AX, store at DS:52.
+    emit(bytes.fromhex('8e c2 89 c3 26 8b 07'));st(52)
+    pushmem(46);call('KERNEL','FreeResource');st(54)
+
+    # Arguments pushed in Pascal source order (far pointers selector then offset).
+    pushmem(0);pushfar(0xffff if mode=='badrect' else 4);call('USER','GetClientRect')
+    pushmem(0);pushfar(0x40);call('USER','Unavailable' if mode=='badimport' else 'SetWindowText')
+    call('USER',13);st(12,14)                        # genuine GetTickCount
+    pushmem(0);push(5);call('USER','ShowWindow');st(16)
+    pushmem(0);call('USER',47);st(18)
+    pushmem(2);push(2);push(3);call('GDI','MoveTo');st(20,22)
+    pushmem(2);push(14);push(3);call('GDI',19);st(24)
+    pushmem(2);push(14);push(12);call('GDI','LineTo');st(26)  # same ordinal, thunk dedup
+    pushmem(2);push(20);push(7);push(38);push(21);call('GDI',27);st(28)
+    pushmem(2);push(30);push(4);push(0x0011);push(0x2233);call('GDI','SetPixel');st(30,32)
+    pushmem(2);push(4);push(24);pushfar(0xfffe if mode=='badtext' else 0x60);push(2)
+    call('GDI',33);st(34)
+    push(0x49);call('USER',6)
+    emit(b'\xb8\x25\x4c\xcd\x21')             # INT 21h/AH=4Ch, exit 37
+    reloc=word(len(patches))+b''.join(struct.pack('<BBHHH',3,t,o,m,r) for o,t,m,r in patches)
+
+    # Real MZ wrapper plus two-segment Windows-target NE header, tables and fixups.
+    h=0x80;cbase=0x200;dbase=0x500
+    assert len(code)+len(reloc)<=dbase-cbase
+    data=bytearray([0]*128)
+    data[4:36]=b'\xa5'*32
+    title=b'Original GDI app\x00';data[0x40:0x40+len(title)]=title
+    data[0x60:0x62]=b'AB'                        # counted ANSI/ASCII, no NUL needed
+    resource=b'OK-M21'
+    resource_pos=dbase+len(data)
+    result=bytearray(resource_pos+len(resource))
+    # RT_RCDATA, ordinal 1, byte-aligned payload.
+    rtable=word(0)+struct.pack('<HHI',0x800a,1,0)+struct.pack('<6H',resource_pos,len(resource),0x40,0x8001,0,0)+word(0)
+    result[:2]=b'MZ'
+    def put(off,val):result[off:off+2]=word(val)
+    put(2,0x80);put(4,1);put(8,4);put(0x0c,0xffff);put(0x10,0x100);put(0x18,0x40)
+    struct.pack_into('<I',result,0x3c,h)
+    result[0x40:0x45]=b'\xb8\x01\x4c\xcd\x21'
+    result[h:h+2]=b'NE';result[h+2]=5;result[h+0x36]=2
+    table=0x40;rstart=table+16;resident=rstart+len(rtable)
+    resnames=b'\x07GDITEST\x00\x00\x05START\x01\x00\x00'
+    modref=resident+len(resnames);imports=modref+6;ent=imports+len(imp)
+    entries=b'\x01\x01\x01\x00\x00\x00'
+    assert h+ent+len(entries)<cbase
+    fields={4:ent,6:len(entries),0x0c:1,0x0e:2,0x12:256,0x16:1,0x1a:2,
+            0x1c:2,0x1e:3,0x22:table,0x24:rstart,0x26:resident,
+            0x28:modref,0x2a:imports,0x32:4,0x3e:0x030a}
+    for k,v in fields.items():put(h+k,v)
+    struct.pack_into('<8H',result,h+table,cbase//16,len(code),0x0140,len(code),dbase//16,len(data),0x41,len(data))
+    result[h+rstart:h+resident]=rtable
+    result[h+resident:h+modref]=resnames
+    struct.pack_into('<3H',result,h+modref,*mods)
+    result[h+imports:h+ent]=imp
+    result[h+ent:h+ent+len(entries)]=entries
+    result[cbase:cbase+len(code)]=code
+    result[cbase+len(code):cbase+len(code)+len(reloc)]=reloc
+    result[dbase:dbase+len(data)]=data
+    result[resource_pos:]=resource
+    return bytes(result)
+
+def main(path):
+    out=Path(path);out.mkdir(parents=True,exist_ok=True)
+    lines=['/* Generated original fixtures; generated by fixtures/make_gdi.py. */',
+           '#ifndef APP_GDI_FIXTURE_H','#define APP_GDI_FIXTURE_H']
+    for name in ['normal']:
+        b=build(name)
+        (out/('GDITEST.EXE' if name=='normal' else name.upper()+'.EXE')).write_bytes(b)
+        lines.append('static const unsigned char gdi_'+name+'[] = {')
+        lines.extend('    '+','.join('0x%02x'%i for i in b[j:j+16])+',' for j in range(0,len(b),16))
+        lines.append('};')
+    lines.append('#endif')
+    (out/'fixture.h').write_text('\n'.join(lines)+'\n')
+
+if __name__=='__main__':
+    if len(sys.argv)!=2:raise SystemExit('usage: make_gdi.py OUTPUT_DIRECTORY')
+    main(sys.argv[1])

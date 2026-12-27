@@ -88,3 +88,8 @@ python3 tests/qemu_smoke.py
 ## M3 — unified ARM64 desktop (QEMU)
 
 [Unified M3 source, tests and compressed boot ISO](m3/README.md): five original Win16 NE programs selected interactively, periodic GICv2/v3 hardware IRQs, SATA/ISO9660 read-only optical launch and real virtual USB keyboard in ARM64 QEMU. This unified image is not yet verified in VMware Fusion. [Separate crash-consistent persistence module](modules/persist/README.md) passed two independent QEMU boots; it is not integrated into the desktop ISO.
+
+
+## M3.4 — first interactive desktop verified in VMware Fusion on Apple silicon
+
+[Source and exact verified Fusion ISO](m34/README.md). In a real Fusion session on the MacBook Air M5, all five original NE programs were launched manually from the Program Manager: BITS 73, DECI 74, FILEPROB 42, GDITEST 37, MSGDEMO 77 after Shift+A; F10 produced the green safe-power-off screen. Mouse works in QEMU; Fusion mouse remains unverified. USB2 negotiated speed is now sampled after bounded port reset. This is still an experimental original ARM64 OS, not complete Windows 3.1 compatibility.

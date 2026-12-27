@@ -1,0 +1,1 @@
+PASS speed=0 pre-reset -> negotiated FS/LS/HS; invalid post-reset speed, timeout, unplug; USB3/missing/overlap no writes; verified USB2 reaches bounded halt
