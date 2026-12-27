@@ -2,7 +2,13 @@
 
 Цель: независимая нативная ARM64 ОС с совместимостью Win16 (не бинарная копия Microsoft Windows 3.1; x86-16 код гостевых программ исполняется интерпретатором). Исторические исходники Microsoft/IBM не использовались.
 
-## Текущий выпуск M4 (27 декабря 2026)
+## Текущий выпуск M5 Classic (27 декабря 2026)
+
+**[M5: проверенные исходники и ISO](m5/README.md)** · [ISO.gz](m5/dist/inh-desk-arm64-m5.iso.gz) · [Исходники ZIP](m5/dist/inh-Desk-M5-Classic-source.zip).
+
+Классический нативный рабочий стол 640×480: Program Manager, Main/Accessories, перекрывающиеся окна, File Manager, восемь собственных NE EXE, Calculator, Clock/Stopwatch, Notes. [Реальный тест Fusion M5](m5/evidence/real-Fusion-M5.txt): мышь, вычисления 56/9, монотонный секундомер, сохранение и чтение NOTES.TXT через File Manager, F10. Это функциональный прототип, не пиксельно точное воспроизведение Windows и не полная Win16 совместимость. Импорт оригинальных ресурсов для локальных сборок — отдельная задача; в публичных исходниках их нет.
+
+## Предыдущий выпуск M4 (27 декабря 2026)
 
 **[M4: исходники, проверенные ISO/VMDK и инструкции](m4/README.md)** · [ISO.gz](m4/dist/inh-desk-arm64-m4.iso.gz) · [VMDK.gz](m4/dist/inh-Desk-M4.vmdk.gz) · [Исходники ZIP](m4/dist/inh-Desk-M4-public-source.zip).
 
