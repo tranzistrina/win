@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/016e2453a7d5/m3-persist/make_disk.py", line 36, in <module>
+    with a.output.open("xb") as f:
+         ^^^^^^^^^^^^^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: 'build/base.img'
+PASS: existing image refused, identical SHA-256

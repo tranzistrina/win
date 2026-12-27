@@ -1,0 +1,7 @@
+sh tests/guest.sh "../m3-baseline/inh-Desk-M2.3-arm64"
+PERSIST-ARM64 FIRST BOOT PASS: original FILEPROB.EXE (10 KERNEL calls, exit 42), generation 2; 258 sectors written, 3 flushes
+PERSIST-ARM64 REBOOT PASS: generation 2; exact LOG.TXT=ABCDWXYZIJKLMN; zero writes
+PERSIST-ARM64 REFUSED: wrong marker before write
+PERSIST-ARM64 REFUSED: read-only media before write
+QEMU: two independent boots and two refused disks; boot2/negative images unchanged byte-for-byte
+committed-test.img sha256 3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa

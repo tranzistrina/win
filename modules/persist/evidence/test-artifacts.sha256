@@ -1,0 +1,4 @@
+151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042  build/base.img
+3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa  build/guest/committed-test.img
+fb03a4834237a1adb010c7dce3dad65b395d66bcf0b2ada8743c93a3464d0af1  build/guest/boot0.elf
+9b007fcd42ffe8d5fd37a9ccef5be89d6709ade950c9f2f0623e36eb8f4fd416  build/guest/boot1.elf
