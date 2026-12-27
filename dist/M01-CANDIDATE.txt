@@ -1,0 +1,1 @@
+M0.1 test candidate: ARM64 UEFI native framebuffer/Blt; QEMU tested, pending actual Fusion visual test. Uncompressed ISO SHA256 b21ee64678f06f331e50cf186e443b9b9fd40b2630ba743d1cf76e331505e186. Not a complete OS or Win16 compatible implementation.
