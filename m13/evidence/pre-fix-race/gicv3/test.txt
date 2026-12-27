@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/workspace/shared/win-arm64-m13/tests/qemu_kernel.py", line 101, in <module>
+    with tempfile.TemporaryDirectory(prefix='inh-desk-') as name:run(name)
+                                                                 ^^^^^^^^^
+  File "/workspace/shared/win-arm64-m13/tests/qemu_kernel.py", line 69, in run
+    req(marker in serial,'missing serial marker '+repr(marker))
+  File "/workspace/shared/win-arm64-m13/tests/qemu_kernel.py", line 19, in req
+    if not v:raise RuntimeError(m)
+             ^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: missing serial marker b'M11 MASKED_TIMER PASS (NO IRQ)'

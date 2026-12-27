@@ -1,0 +1,3 @@
+PASS ACPI MADT GICv2 D=0x8000000 C=0x8010000; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices

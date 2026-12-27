@@ -1,0 +1,7 @@
+.build/arm64/gdiapp.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+  guest instructions=73; API calls=12; slices=25
+PASS normal 13118 checks
+PASS badrect 6551 checks
+PASS badtext 6557 checks
+PASS badimport 4805 checks
+GDIAPP_PASS 31031 checks

@@ -1,0 +1,10 @@
+mkdir -p ".build"
+python3 "fixtures/make_gdi.py" ".build"
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O1 -g -fno-pie -no-pie -fsanitize=address,undefined -fno-omit-frame-pointer  -I../app -I../ne -I../x86 -I../win16 -I../tasking/src -I.build ../app/app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c ../window/wm.c ../window/raster.c ../usergdi/usergdi.c tests/test_gdiapp.c -o ".build/san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 ".build/san"
+  guest instructions=73; API calls=12; slices=25
+PASS normal 13118 checks
+PASS badrect 6551 checks
+PASS badtext 6557 checks
+PASS badimport 4805 checks
+GDIAPP_PASS 31031 checks

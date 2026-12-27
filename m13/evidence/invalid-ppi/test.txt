@@ -1,0 +1,2 @@
+PASS unsupported ACPI GIC/GTDT configuration skipped before touching GIC; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices

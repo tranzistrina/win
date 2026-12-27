@@ -1,0 +1,3 @@
+cc -std=c11 -g -Wall -Wextra -Wpedantic -Werror -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie -Ibuild -I../app -I../resapi -I../ne -I../x86 -I../win16 -I../tasking/src tests/test_app_res.c ../app/app.c ../resapi/resapi.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c -o "build/san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "build/san"
+PASS NE resource app: 201 assertions, normal/stale/leak fixtures
