@@ -62,3 +62,7 @@ M1.3 не тестировался в VMware Fusion или на физическ
 
 Обычная MIT, NO_CLAUDE — отдельная добровольная просьба автора. Публичные спецификации: [Arm Architecture Reference Manual](https://developer.arm.com/documentation/ddi0487/latest), [Arm Generic Interrupt Controller Architecture Specification v2](https://developer.arm.com/documentation/ihi0048/latest), [ACPI 6.5 Software Programming Model](https://uefi.org/specs/ACPI/6.5/05_ACPI_Software_Programming_Model.html), [UEFI](https://uefi.org/specifications).
 
+
+## VMware Fusion / Apple silicon, 2026-12-27
+
+Фактическая загрузка M1.3 на MacBook Air M5: ядро, MMU, BRK и masked timer PASS. Реальный IRQ SKIP (0 IRQ; GTDT PPI 27); лог VMware прямо подтверждает GICv3. Это ожидаемый отказ неподдерживаемой платформы, а не работающий GICv3. [Протокол теста](../docs/FUSION-M5-2026-12-27.md).

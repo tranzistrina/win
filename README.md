@@ -4,7 +4,7 @@
 
 ## Текущая версия M2.1
 
-**[M2.1](m21/README.md)** ([ISO.gz](m21/dist/inh-desk-arm64-m21.iso.gz), [фактический экран](m21/evidence/kernel.png)): два оригинальных Win16 NE EXE запускаются из 128 КиБ RAM FAT12 после выхода из UEFI и перехода на собственный MMU. 180 x86-инструкций, 28 вызовов KERNEL/USER/GDI, реальные файловые операции, ресурсы, графика; 129 600 пикселей совпали с хостовым эталоном. Повторяемая сборка и повреждённый NE проверены. [Лог запуска](m21/evidence/serial.log). RAM FAT не сохраняется после перезапуска, HWND/HDC выдаёт доверенный загрузчик, таймер пока polling; GICv2 IRQ находится в отдельном M1.3. M2.1 проверен в QEMU ARM64/AAVMF, но не в VMware Fusion.
+**[M2.1](m21/README.md)** ([ISO.gz](m21/dist/inh-desk-arm64-m21.iso.gz), [фактический экран](m21/evidence/kernel.png)): два оригинальных Win16 NE EXE запускаются из 128 КиБ RAM FAT12 после выхода из UEFI и перехода на собственный MMU. 180 x86-инструкций, 28 вызовов KERNEL/USER/GDI, реальные файловые операции, ресурсы, графика; 129 600 пикселей совпали с хостовым эталоном. Повторяемая сборка и повреждённый NE проверены. [Лог запуска](m21/evidence/serial.log). RAM FAT не сохраняется после перезапуска, HWND/HDC выдаёт доверенный загрузчик, таймер пока polling; GICv2 IRQ находится в отдельном M1.3. M2.1 проверен в QEMU ARM64/AAVMF и успешно загрузился в VMware Fusion на физическом MacBook Air M5: все статусы и рисунок гостя подтверждены визуально. [Протокол Fusion](docs/FUSION-M5-2026-12-27.md).
 
 ## Этапы и результаты
 
@@ -12,7 +12,7 @@
 - **[M1.0](m1/README.md)**: ExitBootServices и переход к собственному коду ядра. [ISO.gz](m1/dist/inh-desk-arm64-m1.iso.gz).
 - **[M1.1](m11/README.md)**: собственные векторы исключений, BRK/ERET и таймер (QEMU ARM64). [ISO.gz](m11/dist/inh-desk-arm64-m11.iso.gz).
 - **[M1.2](m12/README.md)**: собственные таблицы страниц, W^X, framebuffer и проверка отрицательных сценариев (QEMU ARM64). [ISO.gz](m12/dist/inh-desk-arm64-m12.iso.gz).
-- **[M1.3](m13/README.md)**: два реальных IRQ таймера GICv2, IAR/EOI/ERET, безопасные GICv3/PPI/timeout сценарии (QEMU ARM64). [ISO.gz](m13/dist/inh-desk-arm64-m13.iso.gz).
+- **[M1.3](m13/README.md)**: два реальных IRQ таймера GICv2, IAR/EOI/ERET, безопасные GICv3/PPI/timeout сценарии (QEMU ARM64). Fusion: ядро PASS, реальный IRQ SKIP, платформа GICv3. [ISO.gz](m13/dist/inh-desk-arm64-m13.iso.gz).
 - Компоненты: [FAT12/16](modules/fat), [NE loader](modules/ne), [x86-16 CPU](modules/x86), [KERNEL Win16](modules/win16), [окна / raster](modules/window), [scheduler](modules/tasking).
 - [Сквозной тест](modules/integration): оригинальный Win16 NE EXE, 14 гостевых инструкций, 2 импорта, 5 квантов, проверка гостевого стека и пикселей. Хост и freestanding ARM64 QEMU PASS. Это самостоятельный тест модулей, а не утверждение, что M1.2 уже запускает приложения.
 

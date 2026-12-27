@@ -36,7 +36,7 @@ With clang 19.1.7, lld-link 19.1.7, xorriso 1.5.6, Python 3, a hosted C11 compil
     DESKFLAGS=-DM2_BAD_NE=1 sh tools/build.sh negative-build
     python3 tests/qemu_kernel.py --expect-ne-reject --iso negative-build/inh-desk-arm64.iso --out evidence/negative
 
-For nonstandard toolchain directories, see tools/cloud-build.example.sh. Use QEMU ramfb by default; M2.0's VirtIO GPU path rejected a non-linear GOP before ExitBootServices and was not claimed as supported. Firmware choice is explicit. In a VMware Fusion ARM64 VM use an ARM64 UEFI system and disable Secure Boot for the unsigned ISO. **M2.1 has not been tested on the user's actual Mac or VMware Fusion.** Do not choose an x86 guest profile.
+For nonstandard toolchain directories, see tools/cloud-build.example.sh. Use QEMU ramfb by default; M2.0's VirtIO GPU path rejected a non-linear GOP before ExitBootServices and was not claimed as supported. Firmware choice is explicit. In a VMware Fusion ARM64 VM use an ARM64 UEFI system and disable Secure Boot for the unsigned ISO. **M2.1 normal optical boot passed on the physical MacBook Air M5 in VMware Fusion on 2026-12-27.** See [Fusion test evidence](../docs/FUSION-M5-2026-12-27.md). The QEMU-only pixel comparison and corrupt-NE test have not been independently repeated in Fusion. Do not choose an x86 guest profile.
 
 ## Remaining compatibility
 
