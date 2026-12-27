@@ -1,0 +1,8 @@
+Standalone source archive: inh-Desk-ARM64-SATA-CD-source.zip
+SHA-256 e2bbd7be678cc242a9f29eec514313cfd540397dff948af4fb07d18d328d4390
+A fresh directory was created; the ZIP was extracted. Its complete MANIFEST.sha256
+passed. With Clang/LLD 19.1.7 and xorriso 1.5.6, the self-contained dependencies
+were used to rebuild OPTICAL_ONLY=1 (see README). cmp of the result against the
+already-published CD-only probe returned 0; byte-for-byte identical:
+31c74ea6fd73101072965f2d63ac082bf2128eebdfd344f3f00c691f46a506c0.
+The evidence file is intentionally outside the archive to avoid a self-hash.

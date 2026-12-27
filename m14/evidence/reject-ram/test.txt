@@ -1,0 +1,2 @@
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices

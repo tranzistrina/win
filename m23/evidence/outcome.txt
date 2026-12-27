@@ -1,0 +1,8 @@
+Release: inh Desk M2.3 QEMU hardware-input acceptance
+Shift: ISO optical boot; EBS; own TTBR0 47FFF000 -> 4E554000; HID 0xe1 + 0x04, mods 0x02; WM_CHAR 0x41; guest exit 77.
+Plain: same binary, external USB HID 0x04, mods 0x00; WM_CHAR 0x61; guest exit 77.
+VGA/GOP: 10584 pre-input preview and 129600 final pixels equal an independent native host reference for each positive run.
+Unplug/missing/invalid NE: fail-closed. No simulated keystroke on missing input.
+Full hosted reference passed ASan/UBSan; LeakSanitizer disabled in ptraced container.
+Repeated build: EFI and ISO both byte-identical.
+Not tested on VMware Fusion, unsupported xHCs, SMMUs or physical hardware.

@@ -2,13 +2,29 @@
 
 Цель: независимая нативная ARM64 ОС с совместимостью Win16 (не бинарная копия Microsoft Windows 3.1; x86-16 код гостевых программ исполняется интерпретатором). Исторические исходники Microsoft/IBM не использовались.
 
-## Текущая версия M2.1
+## Текущие проверенные этапы (27 декабря)
+
+- **[M1.4](m14/README.md)** ([ISO.gz](m14/dist/inh-desk-arm64-m14.iso.gz)): GICv2/GICv3. На физическом MacBook Air M5 в Fusion получены два настоящих таймерных IRQ (PPI 27), EOI и последующий BRK подтверждены. [Фактические показания](m14/FUSION.md); 13 сценариев QEMU.
+- **[M2.2](m22/README.md)** ([ISO.gz](m22/dist/inh-desk-arm64-m22.iso.gz)): три NE из FAT, гостевой RegisterClass/CreateWindow и WndProc, WM_PAINT/WM_CHAR/WM_QUIT. Успешная оптическая загрузка в ARM64 QEMU и Fusion; в этом образе клавиша тестово подставлена.
+- **[M2.3](m23/README.md)** ([ISO.gz](m23/dist/inh-desk-arm64-m23.iso.gz)): настоящее USB HID после ExitBootServices и собственной TTBR0, Shift+A → guest WM_CHAR 0x41, a → 0x61, exit 77. Проверено в QEMU ARM64 с выделенным qemu-xhci, **не в Fusion**.
+- **[SATA CD probe](modules/ahci/README.md)** ([ISO.gz](modules/ahci/dist/inh-desk-ahci-probe.iso.gz)): собственный драйвер AHCI/ATAPI после EBS прочитал ISO9660 и запустил оригинальный PROBE.EXE с виртуального SATA CD. PASS в VMware Fusion на M5. Только чтение CD; запись на диск не реализована.
+- [Протокол второй волны Fusion](docs/FUSION-WAVE3.md).
+
+Это пока отдельные проверенные сборки и подсистемы. Следующий рубеж: объединить GICv3, SATA ISO-лаунчер, USB-ввод (включая Fusion), полноценный desktop/message loop и сохранение данных. Не заявляется полная совместимость Windows 3.1 или произвольных исторических приложений.
+
+## Предыдущая версия M2.1
 
 **[M2.1](m21/README.md)** ([ISO.gz](m21/dist/inh-desk-arm64-m21.iso.gz), [фактический экран](m21/evidence/kernel.png)): два оригинальных Win16 NE EXE запускаются из 128 КиБ RAM FAT12 после выхода из UEFI и перехода на собственный MMU. 180 x86-инструкций, 28 вызовов KERNEL/USER/GDI, реальные файловые операции, ресурсы, графика; 129 600 пикселей совпали с хостовым эталоном. Повторяемая сборка и повреждённый NE проверены. [Лог запуска](m21/evidence/serial.log). RAM FAT не сохраняется после перезапуска, HWND/HDC выдаёт доверенный загрузчик, таймер пока polling; GICv2 IRQ находится в отдельном M1.3. M2.1 проверен в QEMU ARM64/AAVMF и успешно загрузился в VMware Fusion на физическом MacBook Air M5: все статусы и рисунок гостя подтверждены визуально. [Протокол Fusion](docs/FUSION-M5-2026-12-27.md).
 
 ## Новые независимые компоненты
 
-- [Universal NE launcher](modules/launcher): перечисление каталогов и EXE, выбор пути, загрузка (FAT12/16), bounded execution, очистка; 43 теста на хосте, санитайзерах и ARM64 QEMU. Графический запуск и физический диск ещё не интегрированы.
+- [Universal NE launcher](modules/launcher): перечисление каталогов и EXE, выбор пути, загрузка (FAT12/16), bounded execution, очистка; 43 теста на хосте, санитайзерах и ARM64 QEMU. Графический запуск и физический диск ещё не интегрированы в этот модуль; см. новые отдельные пробы.
+
+- [ISO9660](modules/iso9660), [ISO launcher](modules/launcher_iso): чтение внешнего CD/диска и настоящий запуск NE по пути.
+- [USER messages](modules/user_msg): гостевые оконные процедуры, очередь сообщений и новый MSGDEMO.
+- [x86plus](modules/x86plus): 8 новых инструкций, 215 040 сравнений с настоящим x86-64.
+- [input](modules/input): USB boot HID keyboard/mouse и xHCI с внешним вводом в QEMU (узко валидированный контроллер).
+- [AHCI](modules/ahci): безопасное чтение SATA/ATAPI, отдельный Fusion probe.
 
 ## Этапы и результаты
 

@@ -1,0 +1,3 @@
+505dda6ab50e493f186e849fd2af4f6df03af8ae8d4c0c766a7b966c10f59c9c  inh-desk-arm64.iso
+d460f6c35dd0c7447e3935cc1f82550d5be452f052bf4496bc12893f71bc49f4  BOOTAA64.EFI
+PASS byte-for-byte identical ISO and AArch64 EFI

@@ -1,0 +1,12 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2  -I../app -I../ne -I../x86 -I../win16 -I../tasking/src -I.build -I. ../app/app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c ../window/wm.c ../window/raster.c ../usergdi/usergdi.c user_msg.c tests/test_msg.c -o .build/test
+.build/test
+guest metrics: 491 x86 instructions, 35 imports dispatched, 11 callbacks
+PASS MSGDEMO guest window / draw / wait / keyboard / nested send / quit
+PASS far WNDCLASS span rejected
+PASS data callback selector rejected
+PASS far MSG span rejected
+PASS wrong callback stack cleanup rejected
+PASS rejected WM_NCCREATE cleanup and zero HWND
+PASS rejected WM_CREATE cleanup and zero HWND
+PASS queue capacity, independent quit, teardown
+USERMSG_PASS 8 groups

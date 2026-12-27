@@ -1,0 +1,9 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -DX86_NATIVE_ORACLE x86.c tests/test_bits.c tests/bit_oracle_x64.S -o ".build/test-bits"
+.build/test-bits
+x86plus: 198656 register vectors (defined results), 16384 memory bit-string cases, 17 transaction faults.
+Independent native x86-64: 198656 register result/flag comparisons, 16384 memory data/carry comparisons.
+1417294 extension assertions passed.
+as --32 -o ".build/bits.o" tests/fixtures/bits.S
+objcopy -O binary -j .text ".build/bits.o" ".build/bits.bin"
+python3 tests/fixtures/make_bits.py ".build/bits.bin" ".build/BITS.EXE"
+cmp ".build/BITS.EXE" tests/fixtures/BITS.EXE

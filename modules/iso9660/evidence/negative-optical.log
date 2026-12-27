@@ -1,0 +1,6 @@
+sh tests/optical-negative.sh "build"
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+AAVMF Cortex-A72, El Torito SCSI CD-ROM, no embedded EXE, no network:
+ISO-EFI FAIL: original NE was not loaded from the expected optical image
+Negative control PASS: same EFI binary, missing named guest not executed

@@ -1,0 +1,5 @@
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1704067200
+e5b67d1ddb4a35372f04426fc709f08f3db704a2cd392f2702476e5749f71fa3  inh-desk-arm64.iso
+507a5c3969268dbfd89d4cf6110ae2ecbbaf47a4d84fc610852cdb61d479b960  BOOTAA64.EFI

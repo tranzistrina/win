@@ -1,0 +1,8 @@
+mkdir -p "build/arm"
+/workspace/shared/win-arm64-tools/sys/usr/lib/llvm-19/bin/clang --target=aarch64-none-elf -c ../integration/tests/a64_entry.S -o "build/arm/entry.o"
+set -eu; for s in launcher_iso.c tests/probe.c ../iso9660/iso9660.c ../launcher/src/launcher.c ../app/app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c ../fat/src/w31fat.c ../iso9660/tests/virtio_probe.c ../integration/tests/a64_runtime.c; do /workspace/shared/win-arm64-tools/sys/usr/lib/llvm-19/bin/clang --target=aarch64-none-elf -std=c11 -Wall -Wextra -Wpedantic -Werror -I. -I../iso9660 -I../launcher/src -I../app -I../ne -I../x86 -I../win16 -I../tasking/src -I../fat/include -I../integration/tests -O2 -ffreestanding -fno-builtin -mgeneral-regs-only -mstrict-align -fno-stack-protector -isystem /workspace/shared/win-arm64-modules/window/.build/clang-headers/usr/lib/llvm-19/lib/clang/19/include -c "$s" -o "build/arm/$(basename "$s" .c).o"; done
+/workspace/shared/win-arm64-tools/sys/usr/lib/llvm-19/bin/ld.lld --no-undefined -T ../integration/tests/a64_probe.ld --build-id=none "build/arm/"*.o -o "build/launcher-iso.elf"
+test -z "$(nm -u "build/launcher-iso.elf")"
+timeout 20 /workspace/shared/win-arm64-tools/sys/usr/bin/qemu-system-aarch64 -M virt -cpu cortex-a57 -m 128M -nodefaults -display none -serial none -monitor none -semihosting-config enable=on,target=native -global virtio-mmio.force-legacy=false -drive "if=none,file=build/fixture.iso,format=raw,readonly=on,id=iso" -device virtio-blk-device,drive=iso -kernel "build/launcher-iso.elf"
+Native AArch64: polling QEMU virtio-blk, attached ISO read-only
+ISO-NE-ARM64 PASS: external ISO -> APPS\PROBE.EXE -> KERNEL.GetVersion -> exit 0; 6 guest instructions

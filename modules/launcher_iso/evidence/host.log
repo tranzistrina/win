@@ -1,0 +1,20 @@
+mkdir -p "build/media/APPS"
+python3 "../ne/examples/make_probe.py" "build/media/APPS/PROBE.EXE"
+printf 'not executable' > "build/media/APPS/README.TXT"
+xorriso -as mkisofs -iso-level 1 -o "build/fixture.iso" "build/media"
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+Drive current: -outdev 'stdio:build/fixture.iso'
+Media current: stdio file, overwriteable
+Media status : is blank
+Media summary: 0 sessions, 0 data blocks, 0 data, 17.5g free
+Added to ISO image: directory '/'='/workspace/shared/win-arm64-modules/launcher_iso/build/media'
+xorriso : UPDATE :       3 files added in 1 seconds
+xorriso : UPDATE :       3 files added in 1 seconds
+ISO image produced: 185 sectors
+Written to medium : 185 sectors at LBA 0
+Writing to 'stdio:build/fixture.iso' completed successfully.
+
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -I. -I../iso9660 -I../launcher/src -I../app -I../ne -I../x86 -I../win16 -I../tasking/src -I../fat/include -I../integration/tests -O2 launcher_iso.c tests/probe.c ../iso9660/iso9660.c ../launcher/src/launcher.c ../app/app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c ../fat/src/w31fat.c tests/host.c -o "build/test"
+"build/test" "build/fixture.iso"
+ISO LAUNCHER PASS, step 0

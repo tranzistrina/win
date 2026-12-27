@@ -1,0 +1,1 @@
+PASS absent dedicated controller rejected before EBS / no DMA / no guest

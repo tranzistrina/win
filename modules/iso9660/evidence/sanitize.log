@@ -1,0 +1,9 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror  -O1 -g -fno-omit-frame-pointer -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -I. iso9660.c tests/unit.c -o "build/unit-san"
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror  -O1 -g -fno-omit-frame-pointer -fno-pie -no-pie -fsanitize=address,undefined -fno-sanitize-recover=all -I. iso_blockio.c tests/blockio.c -o "build/blockio-san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/blockio-san"
+EFI block adapter: 528 checks, 96 successful reads, 4 block sizes and 6 alignments; medium changes rejected
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/unit-san"
+Guided layout mutations: 4096 (2356 mounts accepted, 1740 refused); no physical out-of-range block request
+ISO unit: 11194 passed assertions (51 direct malformed mount cases plus policy, traversal, I/O and metadata cases)
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/interop-san" "build/fixture.iso"
+xorriso interoperability: 2135 assertions, 39 bounded sector reads, 84 directory entries; original NE KERNEL.GetVersion -> exit 0 in 6 instructions

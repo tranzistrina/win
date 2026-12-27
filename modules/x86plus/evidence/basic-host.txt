@@ -1,0 +1,8 @@
+mkdir -p ".build"
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -DX86_NATIVE_ORACLE x86.c tests/test_cpu.c tests/oracle_x64.S -o ".build/test"
+.build/test
+bounded generated inputs: 12095 completed, 20673 declined without mutation
+hardware shift/rotate oracle: 9548 cases
+portable ALU oracle: 691728 cases; all 3052924 assertions passed
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -ffreestanding -fno-builtin -c x86.c -o ".build/x86.o"
+Undefined symbols (expected empty):

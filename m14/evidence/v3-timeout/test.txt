@@ -1,0 +1,2 @@
+PASS masked timer never delivered IRQ; bounded timeout then timer/controller disarmed, normal diagnostic halt
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices

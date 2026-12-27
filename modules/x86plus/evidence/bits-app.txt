@@ -1,0 +1,12 @@
+old
+Baseline BITS.EXE: stopped at expected missing BTS, offset 0006, before any API calls.
+7 application-entry assertions passed.
+host
+BITS.EXE: 39 x86 instructions, 13 bounded slices, 1 KERNEL.GetVersion call, exit 73, words 8000:0000:0002 / c72a:dc72.
+22 application-entry assertions passed.
+sanitize
+BITS.EXE: 39 x86 instructions, 13 bounded slices, 1 KERNEL.GetVersion call, exit 73, words 8000:0000:0002 / c72a:dc72.
+22 application-entry assertions passed.
+arm
+BITS.EXE: 39 x86 instructions, 13 bounded slices, 1 KERNEL.GetVersion call, exit 73, words 8000:0000:0002 / c72a:dc72.
+22 application-entry assertions passed.

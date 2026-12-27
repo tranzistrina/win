@@ -1,0 +1,3 @@
+PASS ARM64 UEFI SCSI optical boot; post-EBS AHCI ATA + ATAPI full byte checks
+PASS read-only images unchanged: HD 420196785a388638d42881d72aaa15badb7242b889ef8450df214a3ef04acd58, ISO 00a9e368a3816f4bf5817eb510d399b4d75eac0813173a68e34cfd3bcb7e4453
+PASS zero write requests/bytes on SATA HDD and CD: {'cd': {'rd_bytes': 47112, 'rd_operations': 23, 'wr_bytes': 0, 'wr_operations': 0}, 'hd': {'rd_bytes': 4608, 'rd_operations': 2, 'wr_bytes': 0, 'wr_operations': 0}}

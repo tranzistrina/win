@@ -1,0 +1,4 @@
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E562000; own translation, guard, read-only and memory checks
+PASS all 129600 scaled GOP pixels exactly match host runtime render (native USER/GDI calls)
+PASS third original NE through FAT launcher: user-created HWND, guest WndProc, WM_PAINT, wait/wake, destruction and exit
+PASS native framebuffer after successful ExitBootServices + native MMU switch

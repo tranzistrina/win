@@ -1,0 +1,5 @@
+sh tests/optical.sh "build"
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+AAVMF Cortex-A72, El Torito SCSI CD-ROM, no embedded EXE, no network:
+ISO-EFI PASS: CD Block I/O -> APPS/PROBE.EXE -> KERNEL.GetVersion -> exit 0

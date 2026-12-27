@@ -1,0 +1,4 @@
+PASS optical UEFI, ExitBootServices, native xHCI enumeration/EP0 and boot keyboard
+PASS host Shift+A -> USB interrupt report -> focused WM -> all 140 GOP pixels match original A glyph
+PASS 40 physical-key cycles / 80 transfers, exact ordering and no duplication across ring wrap
+PASS device unplug while key held: release delivered, controller halted before reclaim

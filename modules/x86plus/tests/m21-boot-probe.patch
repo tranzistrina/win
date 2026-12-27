@@ -1,0 +1,50 @@
+--- a/src/guest.c
++++ b/src/guest.c
+@@ -7,6 +7,7 @@
+ #include "resapi.h"
+ #include "fixture.h"
+ #include "fileprobe_data.h"
++#include "bits_data.h"
+ #include "guest.h"
+ #include "mini_runtime.h"
+ 
+@@ -41,6 +42,7 @@
+  e.disk[512]=0xf0;e.disk[513]=0xff;e.disk[514]=0xff;memcpy(e.disk+1024,e.disk+512,3);
+  CHECK(w31f_ram_mount(&e.volume,&e.ram,e.disk,sizeof e.disk,-1,1)==W31F_OK);
+  CHECK(e.volume.bits==12);
++ CHECK(w31f_put(&e.volume,"BITS.EXE",bits_exe,sizeof bits_exe,W31F_CREATE)==W31F_OK);
+  CHECK(w31f_put(&e.volume,"GDITEST.EXE",gdi_normal,sizeof gdi_normal,W31F_CREATE)==W31F_OK);
+  CHECK(w31f_put(&e.volume,"FILEPROB.EXE",fileprobe,sizeof fileprobe,W31F_CREATE)==W31F_OK);
+  CHECK(w31f_check(&e.volume)==W31F_OK);
+@@ -64,6 +66,19 @@
+   m2_log(" SLICES ");num(e.p.slices);m2_log(" API CALLS ");num(e.p.api_calls);m2_log("\n");return 1;
+  }
+  return 0;
++}
++/* Original 386 word-ops guest: same FAT path and real app_load/app_run as GDI. */
++static int bits_test(void){
++ size_t n=read_exe("BITS.EXE",bits_exe,sizeof bits_exe);CHECK(n);
++ CHECK(app_load(&e.p,e.exe,n,"BITS",0)==APP_OK && e.p.import_count==1u);
++ CHECK(finished(73) && e.p.api_calls==1 && e.p.instructions==39);
++ const uint8_t *d=e.p.maps[1].bytes;
++ CHECK(lew(d+0x22)==0x8000 && lew(d+0x24)==0 && lew(d+0x26)==2);
++ CHECK(lew(d+0x28)==0xc72a && lew(d+0x2a)==0xdc72);
++ CHECK(led(d+0x2c)==w16_version(&e.p.vm));
++ CHECK(app_unload(&e.p)==APP_OK && e.p.state==APP_EMPTY);
++ m2_log("X86PLUS OPTICAL FAT12 BITS.EXE 8000:0000:0002 C72A:DC72 PASS\n");
++ return 1;
+ }
+ static w16_err files_setup(void *ctx,w16_vm *vm){
+  (void)ctx;return w16_file_attach(&e.files,vm,&e.volume,e.staging,sizeof e.staging);
+@@ -162,9 +177,10 @@
+  CHECK(fat_prepare());
+ #if !defined(M2_BAD_NE) || M2_BAD_NE != 1
+  CHECK(file_test());
++ CHECK(bits_test());
+ #else
+  /* Refer to the complete file test in the negative build; never execute it. */
+- (void)file_test;
++ (void)file_test;(void)bits_test;
+ #endif
+  size_t n=read_exe("GDITEST.EXE",gdi_normal,sizeof gdi_normal);CHECK(n);
+ #if defined(M2_BAD_NE) && M2_BAD_NE == 1

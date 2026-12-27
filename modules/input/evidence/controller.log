@@ -1,0 +1,10 @@
+cc -O2 -std=c17 -Wall -Wextra -Wpedantic -Werror -I. hid.c usb_boot.c xhci_boot.c tests/test_xh.c -o .build/test_xh
+.build/test_xh
+PASS xHCI fail-closed invalid BAR, aperture, low32 DMA, alignment, scratchpads, legacy ownership, halt and reset timeouts
+cc -O2 -std=c17 -Wall -Wextra -Wpedantic -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -I. hid.c usb_boot.c xhci_boot.c tests/test_xh.c -o .build/test_xh_san
+.build/test_xh_san
+PASS xHCI fail-closed invalid BAR, aperture, low32 DMA, alignment, scratchpads, legacy ownership, halt and reset timeouts
+cc -O2 -std=c17 -Wall -Wextra -Wpedantic -Werror -I. -I../window hid.c hid_win16.c hid_wm.c usb_boot.c ../window/wm.c ../window/raster.c tests/test_hid.c -o .build/test_hid
+.build/test_hid
+PASS deterministic 200000-report and descriptor soak (ok=108578 malformed=84561 rollover=5621 backpressure=1240)
+PASS HID transitions, caps, rollover, detach, atomic backpressure, bounds, descriptors and focused WM delivery

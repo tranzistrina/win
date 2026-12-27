@@ -1,0 +1,2 @@
+PASS MSGDEMO visibly painted all 10584 scaled client pixels before any injected key; blocked in GetMessage
+PASS unplug while waiting: no fake WM_CHAR/exit, guest cleaned up / kernel remained alive

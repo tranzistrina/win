@@ -1,0 +1,2 @@
+3dcdb6de4a1012f9fe1e8da5c2d25a2a949e55617bd1a37c5ed8a0fc5915b811  inh-desk-arm64.iso
+12a867a7659457d08beefdbd4a75a398887482f3ddf9e050cf0052d03fbdad7f  BOOTAA64.EFI

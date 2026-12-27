@@ -1,0 +1,4 @@
+First attempt: M2.1 build stopped at lld-link-19 before optical boot.
+Diagnostic: lld-link-19: error: [path to lld-link-19]: unknown file type
+Cause: an exported LINK variable was treated as extra input arguments by lld-link.
+The next attempt used the same compiler, sources and fixture with LINK unset; see optical-test.txt.

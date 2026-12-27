@@ -1,0 +1,5 @@
+x86plus: 198656 register vectors (defined results), 16384 memory bit-string cases, 17 transaction faults.
+Independent native x86-64: 0 register result/flag comparisons, 0 memory data/carry comparisons.
+987216 extension assertions passed.
+bounded generated inputs: 12095 completed, 20673 declined without mutation
+portable ALU oracle: 691728 cases; all 3019506 assertions passed

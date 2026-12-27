@@ -1,0 +1,14 @@
+{
+  "cd": {
+    "rd_bytes": 0,
+    "rd_operations": 0,
+    "wr_bytes": 0,
+    "wr_operations": 0
+  },
+  "hd": {
+    "rd_bytes": 0,
+    "rd_operations": 0,
+    "wr_bytes": 0,
+    "wr_operations": 0
+  }
+}

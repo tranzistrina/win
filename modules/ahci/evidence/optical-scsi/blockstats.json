@@ -1,0 +1,14 @@
+{
+  "cd": {
+    "rd_bytes": 8200,
+    "rd_operations": 4,
+    "wr_bytes": 0,
+    "wr_operations": 0
+  },
+  "hd": {
+    "rd_bytes": 4608,
+    "rd_operations": 2,
+    "wr_bytes": 0,
+    "wr_operations": 0
+  }
+}

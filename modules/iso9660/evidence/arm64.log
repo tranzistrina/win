@@ -1,0 +1,4 @@
+sh tests/guest.sh "build"
+build/iso-ne-arm64.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+Native AArch64: polling QEMU virtio-blk, attached ISO read-only
+ISO-NE-ARM64 PASS: external ISO -> APPS\PROBE.EXE -> KERNEL.GetVersion -> exit 0; 6 guest instructions

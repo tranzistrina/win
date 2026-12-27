@@ -1,0 +1,1 @@
+PASS no dedicated controller: clean refusal before ExitBootServices

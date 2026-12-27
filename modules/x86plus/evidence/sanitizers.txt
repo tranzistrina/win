@@ -1,0 +1,10 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -DX86_NATIVE_ORACLE x86.c tests/test_cpu.c tests/oracle_x64.S -o ".build/test-san"
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -DX86_NATIVE_ORACLE x86.c tests/test_bits.c tests/bit_oracle_x64.S -o ".build/test-bits-san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 .build/test-bits-san
+x86plus: 198656 register vectors (defined results), 16384 memory bit-string cases, 17 transaction faults.
+Independent native x86-64: 198656 register result/flag comparisons, 16384 memory data/carry comparisons.
+1417294 extension assertions passed.
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 .build/test-san
+bounded generated inputs: 12095 completed, 20673 declined without mutation
+hardware shift/rotate oracle: 9548 cases
+portable ALU oracle: 691728 cases; all 3052924 assertions passed

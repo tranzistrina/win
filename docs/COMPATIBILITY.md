@@ -6,14 +6,14 @@
 
 | Слой | Подтверждённое подмножество | Критерий дальнейшей работы |
 | --- | --- | --- |
-| Загрузка | ARM64 PE/COFF, EFI CD El Torito, GOP; M0.1 и M2.1 подтверждены в Fusion, M1.3 ядро PASS | [Fusion: GICv3 обнаружен](FUSION-M5-2026-12-27.md), IRQ SKIP |
-| Ядро | ExitBootServices, свой стек, VBAR, TTBR0, W^X, guard page, IRQ GICv2 в M1.3 | Интегрировать IRQ с поквантовым планированием; реализация GICv3 Fusion |
-| Диск | FAT12/16, DOS 8.3, ограниченный RAM block device, файловые API | Драйвер виртуального контроллера, VFS, read-only ISO9660, запись только на выделенном виртуальном диске и проверка после перезапуска |
+| Загрузка | ARM64 PE/COFF, EFI CD El Torito, GOP; M0.1, M2.1 и M2.2 подтверждены в Fusion, M1.4 IRQ PASS | [Fusion: native GICv3 IRQ PASS](../m14/FUSION.md), отдельный трек ядра |
+| Ядро | ExitBootServices, свой стек, VBAR, TTBR0, W^X, guard page, IRQ GICv2/GICv3 в M1.4 | Интегрировать IRQ с поквантовым планированием; объединить GICv3 с рабочим столом |
+| Диск | FAT12/16, DOS 8.3, RAM block device, файловые API, native SATA CD/ISO9660 подтверждены в Fusion | Интеграция native SATA/ISO9660 в общий desktop/VFS, запись только на выделенном виртуальном диске и проверка после перезапуска |
 | NE | Парсинг, сегменты, релокации, импорт по имени/ordinal, ресурсы, контролируемые RX thunks | DLL/несколько модулей, callback thunks, более широкий набор NE flags и relocations |
-| CPU | x86-16 пользовательские инструкции; проверка ALU и сдвигов против x86 и полная проверка в ARM64 | Остальные инструкции по требованиям реальных приложений, FPU, 386-префиксы, обработка DOS/DPMI только по фактической необходимости |
+| CPU | x86-16 пользовательские инструкции; проверка ALU и сдвигов против x86 и полная проверка в ARM64 | 8 новых битовых инструкций x86plus уже проверены; остальные по требованиям реальных приложений, FPU, 386-префиксы, обработка DOS/DPMI только по фактической необходимости |
 | KERNEL | 21 встроенный API + 6 File API + 5 ресурсов; Pascal far calls и валидируемые указатели | Local heap layout, Win16 DLL ABI, глобальная память, модули, профиль/INI, системные пути и недостающие вызовы |
-| USER/GDI | 12 API, управление окнами, текст, примитивы, реальные guest effects; HWND/HDC пока выдаёт доверенный загрузчик | RegisterClass/CreateWindow, оконные процедуры, WM_CREATE/PAINT/DESTROY, GetMessage/TranslateMessage/DispatchMessage, BeginPaint/GetDC, ресурсы меню/диалоги, GDI objects/fonts/palette |
-| Дисплей/ввод | Software raster и GOP framebuffer; клавиатура в M0 через UEFI | Нативные после EBS input drivers, курсор мыши, фокус, drag, scroll, ввод нескольких задач |
+| USER/GDI | 12 графических API + новое USER-подмножество; M2.2 guest HWND, WndProc, WM_PAINT/WM_CHAR/WM_QUIT подтверждены | расширить RegisterClass/CreateWindow, GetMessage/TranslateMessage/DispatchMessage, BeginPaint/GetDC: больше стилей, сообщений, контролов, ресурсов меню/диалогов, GDI objects/fonts/palette |
+| Дисплей/ввод | Software raster/GOP; настоящий USB HID/xHCI после EBS в QEMU M2.3 | Fusion xHCI, курсор мыши, drag, scroll, ввод нескольких задач |
 | Приложения | Оригинальные с нуля NE fixtures, не исторические бинарники | Матрица неизменённых законно доступных Win16 программ с функциональными сценариями |
 
 ## Как измерять «работает в точности»

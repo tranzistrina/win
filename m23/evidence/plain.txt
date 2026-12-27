@@ -1,0 +1,5 @@
+PASS MSGDEMO visibly painted all 10584 scaled client pixels before any injected key; blocked in GetMessage
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E554000; own translation, guard, read-only and memory checks
+PASS all 129600 scaled GOP pixels exactly match host runtime render (native USER/GDI calls)
+PASS external QMP USB HID -> guest xHCI interrupt -> guest TranslateMessage -> WM_CHAR -> guest destroyed window and exited 77
+PASS native framebuffer after successful ExitBootServices + native MMU switch

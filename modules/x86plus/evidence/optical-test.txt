@@ -1,0 +1,13 @@
+patching file src/guest.c
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+
+xorriso : NOTE : Environment variable SOURCE_DATE_EPOCH encountered with value 1704067200
+7cdc153414acd1565d18e891e5f55f002eba944ee1013917a28caf9a6e0bb7e7  inh-desk-arm64.iso
+1db9bf67d5ed77d7f36c93b22dbd279c91123955fd27ddfe3aec12e7cebc5578  BOOTAA64.EFI
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E57E000; own translation, guard, read-only and memory checks
+PASS all 129600 scaled GOP pixels exactly match host runtime render (native USER/GDI calls)
+PASS two original NE programs from RAM FAT, 180 x86 instructions and 28 native registered API calls
+PASS native framebuffer after successful ExitBootServices + native MMU switch
+PASS optical: BITS.EXE ran between original FILEPROB and GDITEST; RAM FAT, loader, interpreter, native import, output words and exit verified.
+BITS.EXE SHA-256: fd89788a46bba6a716b4c205255d16c7e5851684e52d3943935264b28b999353
+Test-only ISO SHA-256: 7cdc153414acd1565d18e891e5f55f002eba944ee1013917a28caf9a6e0bb7e7

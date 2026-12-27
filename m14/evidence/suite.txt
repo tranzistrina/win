@@ -1,0 +1,67 @@
+PASS optical catalog: platform 0xEF, no-emulation, image LBA 34, 16384 sectors
+PASS FAT16: /EFI/BOOT/BOOTAA64.EFI == ISO-visible fallback file
+PASS executable: ARM64 PE32+, EFI Application, entry RVA 0x86d0, no imports, relocatable
+EFI 4b86f4cd35759d93c869cf68a727c4ed8a2880e46059e12b790d950df275f8d2
+ISO e6b286d95f7b5a95776ccd179f41ae8fa6ddc024b9b6d67eebb86257771b2c56
+PASS GICR takes priority
+PASS GICC direct fallback
+PASS absent redistributor
+PASS nonzero affinity levels
+PASS Aff3 compression
+PASS no matching PE
+PASS RES0 affinity
+PASS disabled CPU
+PASS more than one enabled CPU
+PASS duplicate distributor
+PASS zero record length
+PASS record exceeds table
+PASS unimplemented GICv4
+PASS out-of-range PPI
+PASS edge-triggered timer
+PASS reserved GTDT flags
+PASS unaligned RD
+PASS RD overflow
+PASS RD overlaps GICD
+PASS incomplete RD+SGI
+PASS overlapping GICR ranges
+PASS two distinct ranges
+PASS v2 without GICR
+PASS v2 cannot consume GICR
+PASS GICv2 GICC/D overlap
+PASS truncated GTDT
+26 checks passed
+PASS MPIDR-matched GICv3 redistributor 0x80a0000, source=GICR, ICC Group1 system registers
+PASS ACPI MADT GICv3 D=0x8000000 C=0x0; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS ACPI MADT GICv2 D=0x8000000 C=0x8010000; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS masked timer never delivered IRQ; bounded timeout then timer/controller disarmed, normal diagnostic halt
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS masked timer never delivered IRQ; bounded timeout then timer/controller disarmed, normal diagnostic halt
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS MPIDR-matched GICv3 redistributor 0x80a0000, source=GICC, ICC Group1 system registers
+PASS ACPI MADT GICv3 D=0x8000000 C=0x0; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS unsupported configuration rejected before GIC IRQ programming/unmask; own MMU/BRK and masked timer remain working
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS MPIDR-matched GICv3 redistributor 0x80a0000, source=GICR, ICC Group1 system registers
+PASS ACPI MADT GICv3 D=0x8000000 C=0x0; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS MPIDR-matched GICv3 redistributor 0x80a0000, source=GICR, ICC Group1 system registers
+PASS ACPI MADT GICv3 D=0x8000000 C=0x0; GTDT PPI=27; two actual timer IRQs IAR/EOI active->inactive
+PASS real IRQ returned via ERET; timer/controller disarmed; BRK after IRQ succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices
+PASS withheld EOI: RPR stayed active, negative control rejected after one actual IRQ; real EOI cleanup and final disarm succeeded
+PASS own TTBR0/guard/RO, BRK and framebuffer after ExitBootServices

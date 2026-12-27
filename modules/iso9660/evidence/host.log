@@ -1,0 +1,9 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror  -O2 -I. iso9660.c tests/unit.c -o "build/unit"
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror  -O2 -I. iso_blockio.c tests/blockio.c -o "build/blockio"
+"build/blockio"
+EFI block adapter: 528 checks, 96 successful reads, 4 block sizes and 6 alignments; medium changes rejected
+"build/unit"
+Guided layout mutations: 4096 (2356 mounts accepted, 1740 refused); no physical out-of-range block request
+ISO unit: 11194 passed assertions (51 direct malformed mount cases plus policy, traversal, I/O and metadata cases)
+"build/interop" "build/fixture.iso"
+xorriso interoperability: 2135 assertions, 39 bounded sector reads, 84 directory entries; original NE KERNEL.GetVersion -> exit 0 in 6 instructions

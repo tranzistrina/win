@@ -1,0 +1,6 @@
+81c182fe65951d887ce60b8643e538fd31142f408d9bd51c3969c25507347caf  build/fixture.iso
+947c6050f08eb23be50f6238e23eaa2d8f12986c9b638175071d17989cc91d34  build/optical/iso-probe-arm64.iso
+7b09a9f7b98e183163f71f4f6a8904677d82bd83b558b3d9d6445f66ff127f7d  build/optical/iso-missing-ne.iso
+6d9429b070a3494843bef3f88e4fb34be25e76a0ca49a10694b65fd214a055e8  build/optical/tree/EFI/BOOT/BOOTAA64.EFI
+fdace12073748e838f3b2fa7c077a0bdfa36c276d539ab5aebc455567dacf5b7  build/optical/tree/APPS/PROBE.EXE
+11246307112581c7c334878fc64e26aed59ff0124dcf47ca30033484cbc4ab32  build/iso-ne-arm64.elf
