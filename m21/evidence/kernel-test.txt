@@ -1,0 +1,4 @@
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E580000; own translation, guard, read-only and memory checks
+PASS all 129600 scaled GOP pixels exactly match host runtime render (native USER/GDI calls)
+PASS two original NE programs from RAM FAT, 180 x86 instructions and 28 native registered API calls
+PASS native framebuffer after successful ExitBootServices + native MMU switch
