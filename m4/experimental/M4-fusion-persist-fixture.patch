@@ -1,0 +1,535 @@
+--- a/src/kernel.c
++++ b/src/kernel.c
+@@ -3,7 +3,7 @@
+ #include "m23_bind.h"
+ #include "m3_sata.h"
+ #include "m4_sata_persist.h"
+-#ifdef M4_QEMU_PERSIST_TEST
++#if defined(M4_QEMU_PERSIST_TEST)||defined(M4_FUSION_PERSIST_FIXTURE)
+ int m4_persist_test_run(void);
+ #endif
+ #include "font.h"
+@@ -225,9 +225,19 @@
+    uart("M4 READ ONLY PROBE COMPLETE\n");
+    for(;;)__asm__ volatile("wfe");
+ #endif
+-#ifdef M4_QEMU_PERSIST_TEST
+-   if(!m4_persist_test_run()){uart("M4 PERSIST TEST FAILED\n");for(;;)__asm__ volatile("wfe");}
+-   uart("M4 PERSIST TEST COMPLETE\n");for(;;)__asm__ volatile("wfe");
++#if defined(M4_QEMU_PERSIST_TEST)||defined(M4_FUSION_PERSIST_FIXTURE)
++   int persisted=m4_persist_test_run();
++   int stopped_fixture=m3_timer_finish(irq_ready);
++   persisted= persisted&&stopped_fixture;
++   box(0,0,h.fb.w,h.fb.h,0x112a32);
++#ifdef M4_PERSIST_VERIFY
++   letters(16,40,persisted?"M4 VERIFY LOG.TXT PASS - NO WRITES":"M4 VERIFY REFUSED",2,persisted?0x65ef9b:0xf57979);
++#else
++   letters(16,40,persisted?"M4 COMMIT ONCE PASS - POWER OFF":"M4 COMMIT FAILED - DO NOT REBOOT",2,persisted?0x65ef9b:0xf57979);
++#endif
++   letters(16,76,"Dedicated fixture only. Save screenshot and power off.",1,0xffffff);
++   show_retained();
++   uart(persisted?"M4 PERSIST TEST COMPLETE\n":"M4 PERSIST TEST FAILED\n");for(;;)__asm__ volatile("wfe");
+ #endif
+    int mounted=m3_sata_mount();breadcrumb(7,mounted?0x65ef9b:0xf57979);
+    int sourced=mounted&&m3_sata_source(&source);
+@@ -294,7 +304,7 @@
+    uart("M3 SATA PLATFORM UNSUPPORTED BEFORE EBS\n");
+    pre_fail("SATA prep refused",m3_sata_prepare_stage());
+  }
+-#ifdef M4_QEMU_PERSIST_TEST
++#if defined(M4_QEMU_PERSIST_TEST)||defined(M4_FUSION_PERSIST_FIXTURE)
+  if(!m4_sata_persist_prepare(s))pre_fail("Dedicated test persist HBA refused",m4_sata_persist_stage());
+ #endif
+  h.pages=ARENA_PAGES;
+--- a/src/m4_sata_persist.c
++++ b/src/m4_sata_persist.c
+@@ -1,9 +1,10 @@
+ /* M4 QEMU-only explicitly provisioned dedicated SATA persistence controller. */
+ #include "m4_sata_persist.h"
++#include "m3_sata.h"
+ #include "pci_ahci.h"
+ #include "guest.h"
+ 
+-#ifdef M4_QEMU_PERSIST_TEST
++#if defined(M4_QEMU_PERSIST_TEST)||defined(M4_FUSION_PERSIST_FIXTURE)
+ #include "persist_ahci.h"
+ static pah_session session;static struct ah_ecam windows[16];
+ static struct pah_dma *dma;static uint64_t dbus,abar,cfg_addr;
+@@ -57,7 +58,11 @@
+     if(!x||!span((uintptr_t)x,36,0)||!eq(x,"XSDT",4))return 0;
+     uint32_t n=le32(x+4);if(n<36||n>65536||(n-36)%8||!span((uintptr_t)x,n,0)||!sum(x,n))return 0;
+     ss(103);qemu=eq(x+10,"BOCHS",5)||eq(x+10,"QEMU",4);vmw=eq(x+10,"VMW",3)||textcontains(sys->vendor,"VMware");
++    #ifdef M4_FUSION_PERSIST_FIXTURE
++    if(qemu||!vmw)return 0;
++#else
+     if(!qemu||vmw)return 0;
++#endif
+     ss(104);size_t nr=0;
+     for(unsigned off=36;off<n;off+=8){
+        const uint8_t*t=(const uint8_t*)(uintptr_t)le64(x+off);if(!t||!span((uintptr_t)t,36,0))return 0;
+@@ -93,9 +98,13 @@
+        if(EFI_ERROR(io->cr(io,2,0,1,&id))||EFI_ERROR(io->cr(io,2,8,1,&cl))||cl>>8!=0x010601u)continue;
+        /* No controllers assigned through PCI passthrough: accept only the two
+           virtual IDs used by the fixtures (VMware 07e0, QEMU ICH9 2922). */
++       #ifdef M4_FUSION_PERSIST_FIXTURE
++       if(id!=0x07e015adu)continue;
++#else
+        if(id!=0x29228086u)continue;
+        usize seg0,bus0,slot0,fun0;
+        if(EFI_ERROR(io->location(io,&seg0,&bus0,&slot0,&fun0))||seg0||bus0||slot0!=6||fun0)continue;
++#endif
+        if(chosen)return 0;chosen=io;devid=id;
+     }
+     sys->bs->free(v);
+@@ -144,6 +153,9 @@
+ int m4_sata_persist_prepare(system_table *st){
+     sys=st;if(!st||!st->bs||prepared)return 0;
+     size_t nr=read_acpi();if(!nr||!prep_pci(nr))return 0;
++#ifdef M4_FUSION_PERSIST_FIXTURE
++    if(abar!=m3_sata_bar()||cfg_addr!=m3_sata_cfg()||abar_bytes!=m3_sata_bar_span())return 0;
++#endif
+     ss(121);prepared=1;return 1;
+ }
+ uint64_t m4_sata_persist_bar(void){return prepared?abar:0;}
+@@ -153,21 +165,44 @@
+ uint64_t m4_sata_persist_dma_span(void){return prepared?((sizeof(*dma)+4095)/4096)*4096:0;}
+ static uint32_t cfg_read(void*c,uint32_t o){(void)c;return *(volatile uint32_t*)(uintptr_t)(cfg_addr+o);}
+ int m4_sata_persist_device(persist_device *out){
+-    if(!out||!prepared||!qemu||vmw||session.live||session.port.owns)return 0;
+-    /* Explicit QEMU test BDF 00:06.0 and port 0; never guess disk candidates.
+-       Optical CD and boot media must be on *different* controller. */
+-    if(cfg_read(0,0)!=0x29228086u||(cfg_read(0,8)>>8)!=0x010601u)return 0;
++    if(!out||!prepared||session.live||session.port.owns)return 0;
++#ifdef M4_FUSION_PERSIST_FIXTURE
++    const unsigned selected=1;
++    if(qemu||!vmw||cfg_read(0,0)!=0x07e015adu)return 0;
++#else
++    const unsigned selected=0;
++    if(!qemu||vmw||cfg_read(0,0)!=0x29228086u)return 0;
++#endif
++    if((cfg_read(0,8)>>8)!=0x010601u)return 0;
+     volatile uint16_t*c=(volatile uint16_t*)(uintptr_t)(cfg_addr+4);
+     if((*c&6u)!=6u)*c=(uint16_t)(*c|6u);barrier(0);
+     if((*c&6u)!=6u)return 0;
+     struct pah_ops ops={0,rr,ww,syncdev,synccpu,barrier,pausecpu,abar_bytes,10000000};
+-    pah_policy policy={.cfgctx=0,.cfg32=cfg_read,.qemu_virtual=1,.dedicated=1,.allow_write=1,.expected_port=0};
+-    enum pah_result e=pah_open(&session,&policy,&ops,0,dma,dbus,sizeof(*dma),test_id,out);
++    pah_policy policy={.cfgctx=0,.cfg32=cfg_read,.qemu_virtual=(unsigned)qemu,.vmware_fixture=(unsigned)vmw,
++        .dedicated=1,.allow_write=1,.expected_port=selected};
++#ifdef M4_PERSIST_VERIFY
++    policy.verify_only=1;
++#endif
++    enum pah_result e=pah_open(&session,&policy,&ops,selected,dma,dbus,sizeof(*dma),test_id,out);
+     m3_usb_progress("M4 PERSIST OPEN STATUS", (u32)e);
+     if(e!=PAH_OK){m2_log("M4 PERSIST GUARDED OPEN REFUSED\n");return 0;}
+     m2_log("M4 PERSIST GUARDED SATA DEVICE READY AFTER OWN TTBR0\n");return 1;
+ }
++int m4_sata_persist_counts(unsigned expected_writes,unsigned expected_flushes){
++    m3_usb_progress("M4 SUCCESSFUL WRITES",(u32)session.writes);
++    m3_usb_progress("M4 SUCCESSFUL FLUSHES",(u32)session.flushes);
++    return session.writes==expected_writes&&session.flushes==expected_flushes;
++}
+ int m4_sata_persist_close(void){
++    if(session.port.diag.op){
++       const struct pah_xfer_diag*d=&session.port.diag;
++       m3_usb_progress("M4 LAST OPCODE",d->op);m3_usb_progress("M4 LAST PHASE",d->phase);
++       m3_usb_progress("M4 LAST TFD INITIAL",d->initial_tfd);m3_usb_progress("M4 LAST TFD FINAL",d->tfd);
++       m3_usb_progress("M4 LAST SETTLE POLLS",d->settle_polls);
++       m3_usb_progress("M4 LAST PRDBC VALID",d->bytes_valid);
++       if(d->bytes_valid)m3_usb_progress("M4 LAST PRDBC",d->prdbc);
++       m3_usb_progress("M4 LAST IS",d->is);m3_usb_progress("M4 LAST CI",d->ci);
++    }
+     enum pah_result r=pah_close(&session);m3_usb_progress("M4 PERSIST CLOSE STATUS",(u32)r);
+     return r==PAH_OK;
+ }
+@@ -181,4 +216,5 @@
+ uint64_t m4_sata_persist_dma_span(void){return 0;}
+ int m4_sata_persist_device(persist_device *out){(void)out;return 0;}
+ int m4_sata_persist_close(void){return 1;}
+-#endif
++int m4_sata_persist_counts(unsigned w,unsigned f){return !w&&!f;}
++#endif
+--- a/src/m4_sata_persist.h
++++ b/src/m4_sata_persist.h
+@@ -7,4 +7,5 @@
+ unsigned m4_sata_persist_stage(void);
+ uint64_t m4_sata_persist_bar(void),m4_sata_persist_bar_span(void),m4_sata_persist_cfg(void),m4_sata_persist_dma(void),m4_sata_persist_dma_span(void);
+ int m4_sata_persist_device(persist_device *out),m4_sata_persist_close(void);
++int m4_sata_persist_counts(unsigned writes,unsigned flushes);
+ #endif
+--- a/src/m4_persist_test.c
++++ b/src/m4_persist_test.c
+@@ -1,18 +1,32 @@
+-#ifdef M4_QEMU_PERSIST_TEST
++#if defined(M4_QEMU_PERSIST_TEST)||defined(M4_FUSION_PERSIST_FIXTURE)
+ #include "m4_sata_persist.h"
+ #include "guest.h"
+ #include "common.h"
+-static persist_store store;
+-static uint64_t gen;
++extern void m3_usb_progress(const char*,u32);
++static persist_store store;static uint64_t gen;
+ int m4_persist_test_run(void){
+     persist_device d={0};int ok=0;
++#ifdef M4_PERSIST_VERIFY
++    const int mode=1;const uint64_t expected_generation=2;
++#else
++    const int mode=0;const uint64_t expected_generation=1;
++#endif
++    m3_usb_progress(mode?"M4 VERIFY ONLY FIXTURE":"M4 COMMIT ONCE FIXTURE",(u32)mode);
+     if(!m4_sata_persist_device(&d))goto done;
+-    if(persist_open(&store,&d,test_id,2048,256)!=PERSIST_OK)goto done;
+-    int mode=store.generation==1?0:1;
+-    if((mode&&store.generation!=2)||fat_transaction(&d,mode,&gen))goto done;
+-    if(gen!=2)goto done;
++    persist_status e=persist_open(&store,&d,test_id,2048,256);
++    m3_usb_progress("M4 STORE OPEN STATUS",(u32)e);
++    if(e!=PERSIST_OK)goto done;
++    m3_usb_progress("M4 START GENERATION",(u32)store.generation);
++    /* Never retry commit on generation2, and never write from verifier. */
++    if(store.generation!=expected_generation)goto done;
++    int rc=fat_transaction(&d,mode,&gen);
++    m3_usb_progress("M4 FILE TRANSACTION RESULT",(u32)rc);
++    if(rc||gen!=2)goto done;
++    m3_usb_progress("M4 FINAL GENERATION",(u32)gen);
++    m3_usb_progress("M4 LOG.TXT CONTENT CHECK PASS",1);
+     m2_log(mode?"M4 PERSIST SECOND BOOT LOG.TXT MATCH PASS\n":"M4 PERSIST FIRST BOOT FILEPROB EXIT42 COMMIT PASS\n");ok=1;
+ done:
+-    return m4_sata_persist_close()&&ok;
++    {int count=m4_sata_persist_counts(mode?0:258,mode?0:3);
++     int closed=m4_sata_persist_close();return closed&&ok&&count;}
+ }
+ #endif
+--- a/modules/persist_ahci/persist_ahci.c
++++ b/modules/persist_ahci/persist_ahci.c
+@@ -98,15 +98,20 @@
+ }
+ static void syncdev(struct pah_port *p,void *v,size_t n,enum pah_dir d){p->h->io.for_device(p->h->io.ctx,v,n,d);}
+ static void synccpu(struct pah_port *p,void *v,size_t n,enum pah_dir d){p->h->io.for_cpu(p->h->io.ctx,v,n,d);}
++static void snapshot(struct pah_port*p,uint32_t phase){
++    struct pah_xfer_diag*d=&p->diag;d->phase=phase;d->is=pr(p,IS);d->tfd=pr(p,TFD);
++    d->ci=pr(p,CI);d->sact=pr(p,SACT);d->serr=pr(p,SERR);
++}
+ static enum pah_hba_result xfer(struct pah_port *p,uint8_t op,uint64_t lba,uint16_t count,
+                            const unsigned char *packet,uint32_t bytes){
+     if(!p||!p->owns||p->poison)return PAH_HBA_POISONED;
+     int write=op==0x35;int flush=op==0xea;
++    p->diag=(struct pah_xfer_diag){.phase=1,.op=op,.expected=bytes};
+     if(op!=0xec&&op!=0x25&&!write&&!flush)return PAH_HBA_BAD_ARG;
+     if((!bytes&&!flush)||(flush&&bytes)||bytes>sizeof(p->dma->data)||(bytes&1))return PAH_HBA_RANGE;
+-    if(p_ah_port_kind(p->h,(p->p-0x100u)/0x80u)!=p->kind)return fail(p,PAH_HBA_NO_DEVICE);
+-    if(pr(p,SACT)||pr(p,CI))return fail(p,PAH_HBA_BUSY);
+-    if(!wait0(p,TFD,BSY_DRQ))return fail(p,PAH_HBA_TIMEOUT);
++    if(p_ah_port_kind(p->h,(p->p-0x100u)/0x80u)!=p->kind){snapshot(p,2);return fail(p,PAH_HBA_NO_DEVICE);}
++    if(pr(p,SACT)||pr(p,CI)){snapshot(p,3);return fail(p,PAH_HBA_BUSY);}
++    if(!wait0(p,TFD,BSY_DRQ)){snapshot(p,4);return fail(p,PAH_HBA_TIMEOUT);}
+     unsigned char *hdr=p->dma->cl,*tab=p->dma->table;
+     uint64_t ct=p->bus_addr+offsetof(struct pah_dma,table),da=p->bus_addr+offsetof(struct pah_dma,data);
+     zero(hdr,32);zero(tab,144);
+@@ -125,16 +130,25 @@
+     pw(p,CI,1);(void)pr(p,CI);
+     for(uint32_t i=0;i<p->h->io.poll_budget;i++){
+         uint32_t st=pr(p,IS);
+-        if(st&FATAL)return fail(p,PAH_HBA_DEVICE_ERROR);
++        if(st&FATAL){snapshot(p,5);return fail(p,PAH_HBA_DEVICE_ERROR);}
+         if(!(pr(p,CI)&1u)){
+-            fence(p->h);if((pr(p,IS)&FATAL)||(pr(p,TFD)&(BSY_DRQ|0x21u)))return fail(p,PAH_HBA_DEVICE_ERROR);
++            fence(p->h);p->diag.initial_tfd=pr(p,TFD);
++            uint32_t settled=0;
++            for(uint32_t j=0;j<p->h->io.poll_budget;j++){
++                uint32_t tfd=pr(p,TFD),is=pr(p,IS);p->diag.settle_polls=j+1;
++                if((is&FATAL)||(tfd&0x21u)||pr(p,CI)||pr(p,SACT)){snapshot(p,6);return fail(p,PAH_HBA_DEVICE_ERROR);}
++                if(!(tfd&BSY_DRQ)){settled=1;break;}
++                p->h->io.relax(p->h->io.ctx);
++            }
++            if(!settled){snapshot(p,10);return fail(p,PAH_HBA_TIMEOUT);}
+             synccpu(p,hdr,32,PAH_HBA_BIDIRECTIONAL);if(bytes&&!write)synccpu(p,p->dma->data,bytes,PAH_HBA_FROM_DEVICE);fence(p->h);
+-            if(le32(hdr+4)!=bytes)return fail(p,PAH_HBA_DMA_ERROR);
+-            return PAH_HBA_OK;
++            p->diag.prdbc=le32(hdr+4);p->diag.bytes_valid=1;
++            if(p->diag.prdbc!=bytes){snapshot(p,7);return fail(p,PAH_HBA_DMA_ERROR);}
++            snapshot(p,8);return PAH_HBA_OK;
+         }
+         p->h->io.relax(p->h->io.ctx);
+     }
+-    return fail(p,PAH_HBA_TIMEOUT);
++    snapshot(p,9);return fail(p,PAH_HBA_TIMEOUT);
+ }
+ static enum pah_hba_result p_ah_identify(struct pah_port *p){
+     if(!p||!p->owns||p->poison)return PAH_HBA_POISONED;
+@@ -180,21 +194,43 @@
+     return 1;
+ }
+ static int configured(pah_session *s){
+-    return s->policy.qemu_virtual&&s->policy.dedicated&&s->policy.allow_write&&s->policy.expected_port==s->actual_port&&
+-       s->policy.cfg32&&s->policy.expected_port<32&&
+-       s->policy.cfg32(s->policy.cfgctx,0)==0x29228086u&&
+-       (s->policy.cfg32(s->policy.cfgctx,8)>>8)==0x010601u&&
+-       (s->policy.cfg32(s->policy.cfgctx,4)&6u)==6u;
++    if(!s->policy.dedicated||!s->policy.allow_write||!s->policy.cfg32||
++       s->actual_port!=s->policy.expected_port)return 0;
++    uint32_t id=s->policy.cfg32(s->policy.cfgctx,0);
++    if((s->policy.cfg32(s->policy.cfgctx,8)>>8)!=0x010601u||
++       (s->policy.cfg32(s->policy.cfgctx,4)&6u)!=6u)return 0;
++    return (s->policy.qemu_virtual&&!s->policy.vmware_fixture&&id==0x29228086u&&s->actual_port==0)||
++           (!s->policy.qemu_virtual&&s->policy.vmware_fixture&&id==0x07e015adu&&s->actual_port==1);
++}
++static int topology(const pah_session *s){
++    /* Exact fixture only: other ports must be electrically absent (DET=0)
++       or, only for the Fusion fixture, active known CD with no commands.
++       Unknown signature, sleeping link, pending I/O, port multiplier and
++       any other disk revoke write authority. Never command another port. */
++    const struct pah_hba*h=&s->h;
++    for(unsigned i=0;i<32;i++)if(h->pi&BIT(i)){
++        uint32_t o=po(i),status=rd(h,o+SSTS);
++        if(rd(h,o+CI)||rd(h,o+SACT)||(rd(h,o+CMD)&BIT(17)))return 0;
++        if(i==s->actual_port){
++            if((status&0xf0fu)!=0x103u||rd(h,o+SIG)==0xeb140101u)return 0;
++        }else if((status&15u)!=0u){
++            if(!s->policy.vmware_fixture||(status&0xf0fu)!=0x103u||rd(h,o+SIG)!=0xeb140101u)return 0;
++        }
++    }
++    return !!(h->pi&BIT(s->actual_port));
+ }
+ static int check_ident(pah_session *s){
+     if(p_ah_identify(&s->port)!=PAH_HBA_OK||s->port.sector_bytes!=512||s->port.sectors!=2048)return 0;
+     char serial[21];serial_for(serial,s->id);
+     const uint8_t*d=s->port.dma->data;
++    if(s->policy.vmware_fixture)
++        return ata_text(d,10,20,"01000000000000000001")&&ata_text(d,27,40,"VMware Virtual SATA Hard Drive")&&
++            ata_text(d,23,8,"00000001")&&le16(d+166)==0x7408u&&le16(d+212)==0x4000u;
+     return ata_text(d,10,20,serial)&&ata_text(d,27,40,"INH-DESK-PERSIST");
+ }
+ static int guard(pah_session *s){
+     if(!s||!s->live||s->blocked)return 0;
+-    if(!configured(s)||!check_ident(s)||!check_marker(s)){s->blocked=1;return 0;}
++    if(!configured(s)||!topology(s)||!check_ident(s)||!check_marker(s)||!topology(s)){s->blocked=1;return 0;}
+     return 1;
+ }
+ static int dev_read(void*c,uint64_t lba,uint8_t*out){
+@@ -202,14 +238,14 @@
+ }
+ static int dev_write(void*c,uint64_t lba,const uint8_t*in){
+     pah_session*s=c;
+-    /* Persistent metadata at LBA0 and unused LBA515..2047 are not writable.
+-       The higher-level persist store restricts updates to the INACTIVE bank. */
+-    if(!s||!in||lba<1||lba>514||!guard(s)){if(s)s->blocked=1;return 1;}
++    /* Standalone generation 1->2 test ONLY: LBA258..514.
++       Even active bank0 cannot be written through this fixture. */
++    if(!s||s->policy.verify_only||!in||lba<258||lba>514||!guard(s)){if(s)s->blocked=1;return 1;}
+     copy(s->port.dma->data,in,512);
+     if(xfer(&s->port,0x35,lba,1,0,512)!=PAH_HBA_OK){s->blocked=1;return 1;}s->writes++;return 0;
+ }
+ static int dev_flush(void*c){
+-    pah_session*s=c;if(!guard(s))return 1;
++    pah_session*s=c;if(!s||s->policy.verify_only||!guard(s)){if(s)s->blocked=1;return 1;}
+     if(xfer(&s->port,0xea,0,0,0,0)!=PAH_HBA_OK){s->blocked=1;return 1;}s->flushes++;return 0;
+ }
+ enum pah_result pah_open(pah_session*s,const pah_policy*policy,const struct pah_ops*io,unsigned port,
+@@ -219,10 +255,12 @@
+     zero(out,sizeof *out);zero(s,sizeof *s);s->policy=*policy;s->actual_port=port;copy(s->id,id,16);
+     if(!policy->allow_write)return PAH_READ_ONLY;
+     if(!configured(s))return PAH_POLICY;
+-    if(p_ah_init(&s->h,io)!=PAH_HBA_OK||p_ah_port_kind(&s->h,port)==PAH_HBA_CD||
+-       p_ah_open(&s->port,&s->h,port,mem,bus,extent)!=PAH_HBA_OK)return PAH_HW;
++    if(p_ah_init(&s->h,io)!=PAH_HBA_OK)return PAH_HW;
++    if(!topology(s))return PAH_TOPOLOGY;
++    if(p_ah_port_kind(&s->h,port)==PAH_HBA_CD||p_ah_open(&s->port,&s->h,port,mem,bus,extent)!=PAH_HBA_OK)return PAH_HW;
+     if(!check_ident(s)){(void)pah_close(s);return PAH_IDENTITY;}
+     if(!check_marker(s)){(void)pah_close(s);return PAH_MARKER;}
++    if(!topology(s)){(void)pah_close(s);return PAH_TOPOLOGY;}
+     s->live=1;*out=(persist_device){s,2048,dev_read,dev_write,dev_flush};return PAH_OK;
+ }
+ enum pah_result pah_close(pah_session*s){
+--- a/modules/persist_ahci/persist_ahci.h
++++ b/modules/persist_ahci/persist_ahci.h
+@@ -11,13 +11,14 @@
+        explicit RW policy for this one BDF + port. Caller maps PCI BAR and
+        enables MEM/BME only on that verified virtual controller. */
+     unsigned qemu_virtual,dedicated,allow_write,expected_port;
++    unsigned vmware_fixture,verify_only; /* trusted VM-only preflight + deliberate standalone fixture */
+ } pah_policy;
+ typedef struct {
+     struct pah_hba h;struct pah_port port;pah_policy policy;
+     unsigned actual_port,live,blocked,writes,flushes;
+     uint8_t id[16];
+ } pah_session;
+-enum pah_result { PAH_OK,PAH_ARGUMENT,PAH_READ_ONLY,PAH_POLICY,PAH_HW,PAH_IDENTITY,PAH_MARKER };
++enum pah_result { PAH_OK,PAH_ARGUMENT,PAH_READ_ONLY,PAH_POLICY,PAH_HW,PAH_IDENTITY,PAH_MARKER,PAH_TOPOLOGY };
+ enum pah_result pah_open(pah_session*,const pah_policy*,const struct pah_ops*,unsigned actual_port,
+     struct pah_dma*,uint64_t bus,size_t extent,const uint8_t id[16],persist_device*);
+ enum pah_result pah_close(pah_session*);
+--- a/modules/persist_ahci/ahci_private.h
++++ b/modules/persist_ahci/ahci_private.h
+@@ -28,9 +28,13 @@
+     _Alignas(128) unsigned char table[256];
+     _Alignas(128) unsigned char data[4096];
+ };
++struct pah_xfer_diag {
++ uint32_t phase,op,expected,prdbc,bytes_valid,is,tfd,ci,sact,serr,initial_tfd,settle_polls;
++};
+ struct pah_port {
+     const struct pah_hba *h; struct pah_dma *dma; uint64_t bus_addr;
+     uint64_t sectors; uint32_t p, sector_bytes; enum pah_kind kind;
+     uint8_t owns,poison,ready;
++    struct pah_xfer_diag diag;
+ };
+ #endif
+--- a/tools/build.sh
++++ b/tools/build.sh
+@@ -23,7 +23,7 @@
+  INC="-I$TMP -Imodules/persist -Imodules/persist_ahci -Imodules/persist/tests -Isrc -Imodules/ahci -Imodules/iso9660 -Imodules/launcher_iso -Imodules/input -Imodules/app -Imodules/user_msg -Imodules/launcher -Imodules/usergdi -Imodules/fat -Imodules/fileapi -Imodules/resapi -Imodules/ne -Imodules/x86 -Imodules/win16 -Imodules/window -Imodules/tasking"
+  FLAGS="${CPPFLAGS:-} --target=aarch64-pc-windows-msvc -std=c17 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-builtin -mno-stack-arg-probe -mgeneral-regs-only -mstrict-align $DESKFLAGS $INC"
+  EXTRA=""
+- case " $DESKFLAGS " in *" -DM4_QEMU_PERSIST_TEST "*) EXTRA="src/m4_persist_test.c modules/persist/tests/fat_transaction.c modules/persist_ahci/persist_ahci.c modules/persist/persist.c";; esac
++ case " $DESKFLAGS " in *" -DM4_QEMU_PERSIST_TEST "*|*" -DM4_FUSION_PERSIST_FIXTURE "*) EXTRA="src/m4_persist_test.c modules/persist/tests/fat_transaction.c modules/persist_ahci/persist_ahci.c modules/persist/persist.c";; esac
+  for f in src/kernel.c src/m4_sata_persist.c $EXTRA src/m3_sata.c modules/ahci/ahci.c modules/ahci/pci_ahci.c modules/iso9660/iso9660.c modules/launcher_iso/launcher_iso.c src/m23_bind.c modules/input/hid.c modules/input/hid_win16.c modules/input/usb_boot.c modules/input/xh_multi.c src/shell.c src/mini_runtime.c modules/ne/ne.c modules/ne/ne_resources.c modules/x86/x86.c modules/win16/memory.c modules/win16/local.c modules/win16/objects.c modules/win16/dispatch.c modules/window/wm.c modules/window/raster.c modules/tasking/task.c modules/app/app.c modules/launcher/launcher.c modules/user_msg/user_msg.c modules/usergdi/usergdi.c modules/fat/w31fat.c modules/fat/ram_device.c modules/fileapi/w16file.c modules/resapi/resapi.c; do
+     "$CC" $FLAGS -c "$f" -o "$TMP/$(basename "$f" .c).obj"
+  done
+--- /dev/null
++++ b/tests/fusion_fixture_host.c
+@@ -0,0 +1,99 @@
++/* Host model specifically exercises VMware fixture authorization; no OS disk. */
++#include "persist_ahci.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#define C(x) do{++checks;if(!(x)){fprintf(stderr,"%s:%d %s\n",__FILE__,__LINE__,#x);exit(1);}}while(0)
++enum { MATCH,WRONG_MODEL,WRONG_SERIAL,WRONG_FW,WRONG_WORDS,WRONG_SIZE,STUCK_WRITE,SHORT_WRITE,FAIL_FLUSH };
++static unsigned checks;
++static const uint8_t id[16]={0x39,0x33,0x24,0x38,0x2d,0xc0,0x4e,0x49,0x87,0x27,0xdf,0x53,0x12,0x3e,0xab,0xc1};
++static uint8_t original[1048576];
++static struct sim {
++ struct pah_dma mem,shadow;uint32_t r[1024];uint8_t disk[1048576];
++ pah_session session;struct pah_ops ops;pah_policy policy;persist_device dev;
++ unsigned writes,flushes,reads,ids,delayed,mode;uint64_t bus;
++} m;
++#define R(off) (m.r[(off)/4])
++#define P(off) R(0x180+(off))
++static uint32_t ld(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
++static void p32(uint8_t*p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
++static void p16(uint8_t*p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
++static void ata_text_set(uint8_t*d,unsigned word,unsigned chars,const char*s){size_t n=strlen(s);C(n<=chars);for(unsigned i=0;i<chars;i++)d[2*word+(i^1u)]=(i<n)?(uint8_t)s[i]:' ';}
++static uint32_t cfg(void*c,uint32_t o){(void)c;return o==0?0x07e015adu:o==4?6:o==8?0x01060101u:0;}
++static uint32_t rr(void*c,uint32_t o){(void)c;C(o%4==0&&o<sizeof m.r);return R(o);}
++static void dsync(void*c,void*p,size_t n,enum pah_dir d){(void)c;size_t off=(uint8_t*)p-(uint8_t*)&m.mem;C(n&&off+n<=sizeof m.mem);
++ if(d!=PAH_HBA_FROM_DEVICE)memcpy((uint8_t*)&m.shadow+off,p,n);}
++static void csync(void*c,void*p,size_t n,enum pah_dir d){(void)c;size_t off=(uint8_t*)p-(uint8_t*)&m.mem;C(n&&off+n<=sizeof m.mem&&d!=PAH_HBA_TO_DEVICE);
++ memcpy(p,(uint8_t*)&m.shadow+off,n);}
++static void barrier(void*c){(void)c;}
++static void relax(void*c){(void)c;if(m.delayed&&--m.delayed==0)P(32)=0x40;}
++static void issue(void){
++ uint8_t*h=m.shadow.cl,*t=m.shadow.table,*d=m.shadow.data;
++ uint32_t head=ld(h);unsigned op=t[2];uint64_t cb=m.bus+offsetof(struct pah_dma,table),da=m.bus+offsetof(struct pah_dma,data);
++ C(t[0]==0x27&&t[1]==0x80);
++ C(ld(h+8)==(uint32_t)cb&&ld(h+12)==(uint32_t)(cb>>32));
++ C((P(24)&0xc011u)==0xc011u);
++ unsigned bytes=op==0xea?0:512;
++ C(head==(5u|(op==0x35?64u:0u)|(bytes?0x10000u:0u)));
++ if(bytes)C(ld(t+128)==(uint32_t)da&&ld(t+132)==(uint32_t)(da>>32)&&ld(t+140)==511);
++ uint64_t lba=(uint64_t)t[4]|(uint64_t)t[5]<<8|(uint64_t)t[6]<<16|(uint64_t)t[8]<<24|(uint64_t)t[9]<<32|(uint64_t)t[10]<<40;
++ switch(op){
++ case 0xec:
++  m.ids++;memset(d,0,512);p16(d,0x0040);p16(d+166,m.mode==WRONG_WORDS?0x7400:0x7408);p16(d+212,0x4000);
++  p32(d+200,m.mode==WRONG_SIZE?4096:2048);
++  ata_text_set(d,10,20,m.mode==WRONG_SERIAL?"01000000000000000002":"01000000000000000001");
++  ata_text_set(d,27,40,m.mode==WRONG_MODEL?"Unknown disk":"VMware Virtual SATA Hard Drive");
++  ata_text_set(d,23,8,m.mode==WRONG_FW?"00000002":"00000001");break;
++ case 0x25:
++  C(lba<2048&&t[12]==1);m.reads++;memcpy(d,m.disk+512*lba,512);break;
++ case 0x35:
++  C(lba>=258&&lba<=514&&t[12]==1);m.writes++;memcpy(m.disk+512*lba,d,512);break;
++ case 0xea:
++  m.flushes++;if(m.mode==FAIL_FLUSH){P(16)=1u<<30;P(32)=0x41;return;}break;
++ default:C(0);
++ }
++ p32(h+4,op==0x35&&m.mode==SHORT_WRITE?511:bytes);
++ P(16)=1;P(56)=0;P(32)=0xc0;
++ m.delayed=(op==0x35&&m.mode==STUCK_WRITE)?0:3; /* VMware-style CI before TFD settle */
++}
++static void ww(void*c,uint32_t o,uint32_t v){(void)c;C(o%4==0&&o<sizeof m.r);
++ C(o>=0x180); /* never program the optical port */
++ if(o==0x198)R(o)=(v&~0xc000u)|(v&1u?0x8000:0)|(v&16u?0x4000:0);
++ else if(o==0x190||o==0x1b0)R(o)&=~v;
++ else{R(o)=v;if(o==0x1b8){C(v==1);issue();}}
++}
++static void reset(unsigned mode){
++ memset(&m,0,sizeof m);memcpy(m.disk,original,sizeof original);m.mode=mode;m.bus=UINT64_C(0x100400000);
++ R(0)=0xc0000001u;R(4)=0x80000000u;R(12)=3;R(16)=0x10301;
++ R(0x124)=0xeb140101u;R(0x128)=0x133; /* known optical CD, idle */
++ P(36)=0x101;P(40)=0x133;P(32)=0x40;
++ m.ops=(struct pah_ops){0,rr,ww,dsync,csync,barrier,relax,sizeof m.r,8};
++ m.policy=(pah_policy){.cfg32=cfg,.dedicated=1,.allow_write=1,.expected_port=1,.vmware_fixture=1};
++}
++static enum pah_result openp(void){return pah_open(&m.session,&m.policy,&m.ops,1,&m.mem,m.bus,sizeof m.mem,id,&m.dev);}
++static void unchanged(void){C(!m.writes&&!m.flushes&&!memcmp(m.disk,original,sizeof original));}
++int main(int argc,char**argv){
++ C(argc==2);FILE*f=fopen(argv[1],"rb");C(f&&fread(original,1,sizeof original,f)==sizeof original);fclose(f);
++ for(unsigned mode=WRONG_MODEL;mode<=WRONG_SIZE;mode++){reset(mode);C(openp()==PAH_IDENTITY);unchanged();}
++ reset(MATCH);m.policy.allow_write=0;C(openp()==PAH_READ_ONLY&&!m.ids&&!m.reads);unchanged();
++ reset(MATCH);m.policy.vmware_fixture=0;C(openp()==PAH_POLICY&&!m.ids&&!m.reads);unchanged();
++ reset(MATCH);m.policy.expected_port=0;C(openp()==PAH_POLICY);unchanged();
++ uint32_t bad[]={0x101,UINT32_MAX,0xc33c0101};
++ for(unsigned i=0;i<3;i++){reset(MATCH);R(0x124)=bad[i];C(openp()==PAH_TOPOLOGY&&!m.ids);unchanged();}
++ reset(MATCH);R(0x128)=0x231;C(openp()==PAH_TOPOLOGY);unchanged();
++ reset(MATCH);R(0x138)=1;C(openp()==PAH_TOPOLOGY);unchanged();
++ reset(MATCH);m.disk[24]^=1;C(openp()==PAH_MARKER&&!m.writes&&!m.flushes);
++ for(unsigned i=0;i<4;i++){uint64_t lba[]={0,1,257,515};reset(MATCH);C(openp()==PAH_OK);
++  uint8_t b[512]={0};C(m.dev.write(m.dev.ctx,lba[i],b)&&m.session.blocked);C(m.dev.flush(m.dev.ctx));unchanged();}
++ reset(MATCH);m.policy.verify_only=1;C(openp()==PAH_OK);uint8_t b[512]={0};C(m.dev.write(m.dev.ctx,258,b));unchanged();
++ reset(MATCH);C(openp()==PAH_OK);R(0x124)=0x101;C(m.dev.write(m.dev.ctx,258,b)&&m.session.blocked);unchanged();
++ reset(MATCH);C(openp()==PAH_OK);m.disk[24]^=1;C(m.dev.write(m.dev.ctx,258,b)&&m.session.blocked&&!m.writes&&!m.flushes);
++ reset(MATCH);C(openp()==PAH_OK);memset(b,0x5a,512);C(!m.dev.write(m.dev.ctx,258,b));C(m.writes==1&&m.session.port.diag.settle_polls==4&&m.session.port.diag.prdbc==512);
++ C(!m.dev.flush(m.dev.ctx)&&m.flushes==1&&m.session.port.diag.prdbc==0);C(!memcmp(m.disk+258*512,b,512));
++ C(!memcmp(m.disk,original,258*512)&&!memcmp(m.disk+259*512,original+259*512,sizeof original-259*512));
++ C(pah_close(&m.session)==PAH_OK);
++ reset(STUCK_WRITE);C(openp()==PAH_OK);C(m.dev.write(m.dev.ctx,258,b)&&m.session.port.diag.phase==10&&m.session.blocked);C(m.dev.flush(m.dev.ctx)&&m.writes==1&&!m.flushes);
++ reset(SHORT_WRITE);C(openp()==PAH_OK);C(m.dev.write(m.dev.ctx,258,b)&&m.session.port.diag.phase==7);C(m.dev.flush(m.dev.ctx)&&!m.flushes);
++ reset(FAIL_FLUSH);C(openp()==PAH_OK);C(m.dev.flush(m.dev.ctx)&&m.session.blocked);C(m.dev.write(m.dev.ctx,258,b)&&!m.writes);
++ printf("PASS VMware virtual topology, identity, exact marker and guarded WRITE+FLUSH model: %u assertions\n",checks);return 0;
++}
+--- /dev/null
++++ b/tests/fusion_fixture_host.sh
+@@ -0,0 +1,7 @@
++#!/bin/sh
++set -eu
++cd "$(dirname "$0")/..";T=$(mktemp -d)
++trap 'rm -rf "$T"' EXIT
++python3 modules/persist/make_disk.py "$T/fixture.img" --uuid 39332438-2dc0-4e49-8727-df53123eabc1
++cc -std=c17 -O1 -g -Wall -Wextra -Wpedantic -Werror -fno-omit-frame-pointer -fsanitize=address,undefined -no-pie -Imodules/persist -Imodules/persist_ahci modules/persist_ahci/persist_ahci.c tests/fusion_fixture_host.c -o "$T/host"
++ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 "$T/host" "$T/fixture.img"
+--- a/tests/m4_sata_test.py
++++ b/tests/m4_sata_test.py
+@@ -5,7 +5,7 @@
+ import tempfile,hashlib,subprocess,os,time,select,json,shutil
+ import argparse
+ p=argparse.ArgumentParser()
+-p.add_argument('--diag-only',action='store_true');p.add_argument('--vmdk',action='store_true',help='test read-only probe using a synthetic flat VMDK descriptor');p.add_argument('probe',type=Path);p.add_argument('write_test',type=Path);p.add_argument('evidence',type=Path)
++p.add_argument('--fixture-only',action='store_true');p.add_argument('--verify',type=Path);p.add_argument('--diag-only',action='store_true');p.add_argument('--vmdk',action='store_true',help='test read-only probe using a synthetic flat VMDK descriptor');p.add_argument('probe',type=Path);p.add_argument('write_test',type=Path);p.add_argument('evidence',type=Path)
+ a=p.parse_args();ROOT=Path(__file__).resolve().parents[1]
+ OUT=a.evidence.resolve();OUT.mkdir(exist_ok=True,parents=True)
+ Q=os.environ.get('QEMU','qemu-system-aarch64');FW=Path(os.environ['AAVMF'])
+@@ -67,6 +67,7 @@
+                     'first':'M4 PERSIST FIRST BOOT FILEPROB EXIT42 COMMIT PASS',
+                     'second':'M4 PERSIST SECOND BOOT LOG.TXT MATCH PASS',
+                     'wrong':'M4 PERSIST GUARDED OPEN REFUSED',
++                    'wrong-generation':'M4 PERSIST TEST FAILED',
+                     'probe-bad':'M4 SATA READ ONLY MARKER PROBE REFUSED; NO WRITES',
+                     'probe-eio':'M4 SATA READ ONLY MARKER PROBE REFUSED; NO WRITES',
+                     'probe-bad-id':'M4 SATA READ ONLY MARKER PROBE REFUSED; NO WRITES'}[mode]
+@@ -99,6 +100,15 @@
+     t=Path(tmp).resolve()
+     def create(path,uuid=UUID):subprocess.run(['python3',str(ROOT/'modules/persist/make_disk.py'),str(path),'--uuid',uuid],check=True)
+     disk=t/'only-synthetic.img';create(disk)
++    if a.fixture_only:
++        need(a.verify is not None,"specify separate verify-only ISO")
++        run(t,'first',disk,'first-boot',a.write_test)
++        run(t,'second',disk,'second-boot',a.verify)
++        run(t,'wrong-generation',disk,'refuse-repeat-commit',a.write_test)
++        fresh=t/'fresh-verify.img';create(fresh);run(t,'wrong-generation',fresh,'refuse-premature-verify',a.verify)
++        wrong=t/'bad-uuid.img';create(wrong,'7dfc59e3-be69-48ff-9e09-9daec0ed6256');run(t,'wrong',wrong,'wrong-uuid',a.write_test)
++        mistaken=t/'bad-serial.img';create(mistaken);run(t,'wrong',mistaken,'wrong-serial',a.write_test,serial='UNKNOWN')
++        raise SystemExit(0)
+     run(t,'probe',disk,'ident-only-vmdk' if a.vmdk else 'ident-only',a.probe)
+     if a.diag_only:
+         wrong=t/'wrong-marker.img';create(wrong,'7dfc59e3-be69-48ff-9e09-9daec0ed6256')

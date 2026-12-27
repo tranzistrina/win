@@ -1,0 +1,5 @@
+PASS optical catalog: platform 0xEF, no-emulation, image LBA 34, 16384 sectors
+PASS FAT16: /EFI/BOOT/BOOTAA64.EFI == ISO-visible fallback file
+PASS executable: ARM64 PE32+, EFI Application, entry RVA 0x10b9c, no imports, relocatable
+EFI 924e6fbab18d7186645d1822fd555debdadf10a200598d728ea058d45bbd6815
+ISO c138eb1ba7c020b93ab960c4edeb05752570407d596df32520ec4a01552ef5ee

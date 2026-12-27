@@ -1,0 +1,3 @@
+New 1 MiB dedicated disk only-synthetic.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS default extra controller rejected pre-EBS; synthetic matched disk 0 reads, 0 writes, 0 flushes
+default-matching-disk-ignored PASS

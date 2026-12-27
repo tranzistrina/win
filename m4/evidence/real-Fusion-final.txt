@@ -1,0 +1,14 @@
+Actual Mac VMware Fusion tests performed by root agent; no Mac operations by final-integration worker.
+Exact optical c138eb1ba7c020b93ab960c4edeb05752570407d596df32520ec4a01552ef5ee:
+PASS RAM ONLY banner. Physical mouse chose MSGDEMO row/Open; keyboard Shift+A, exit77.
+End selected NOTES; physical mouse Open, typed a b Backspace c. Physical mouse Menu then Save, mouse Menu then Exit. NOTES Exit0/RAM only. Physical desktop Exit green safe shutdown and VM closed. This is actual final media verification, not inference from QEMU.
+Exact final VMDK dde9fe91ed2ec8a3b9d12ebe508039e8c91bb31ba5093410452b6aeb29c35212: QEMU virtio boot PASS, root actual Fusion test pending.
+Earlier actual v2 mouse source proved EP81 absolute movement and EP82 relative buttons; no real physical USB passthrough. Exact source integrated without modifying unrelated M4 core behavior.
+
+Real final VMDK acceptance on MacBook Air M5 with VMware Fusion:
+SHA256 dde9fe91ed2ec8a3b9d12ebe508039e8c91bb31ba5093410452b6aeb29c35212
+Only SATA0:0 VMDK, no CD. Cold boot displayed Program Manager RAM ONLY.
+Actual mouse selected MSGDEMO, clicked Open; Shift+A Exit77; End selected NOTES,
+mouse Open, keyboard a,b,Backspace,c, mouse Menu/Save/Exit -> exit0/RAM only.
+Mouse desktop Exit -> green safe power off. Poweroff, VMDK SHA exactly unchanged.
+No persistence on this default media. All test VMs powered off and closed.

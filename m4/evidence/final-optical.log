@@ -1,0 +1,3 @@
+PASS satacd: 32 guest read operations, zero writes
+PASS actual USB tablet + keyboard: selected MSGDEMO via mouse, guest pointer dispatch, Shift+A WM_CHAR 41/77; selected NOTES via mouse, edited ac, clicked Save and Exit menu, exact RAM file ac, clicked desktop Exit; no disk commit
+PASS original media SHA-256 unchanged

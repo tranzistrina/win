@@ -1,0 +1,4 @@
+PASS protective MBR, reciprocal GPT headers & array CRC; one exactly bounded EFI partition
+PASS FAT32 fallback EFI, exact ARM64 bytes; full FAT allocations/mirrors/backup verified
+PASS APPS.IMG FAT12 identity and all selected NE bytes; no orphan allocations
+SHA256 01c8940cf9a89e2c8fb57e2b1a8fd6dd4214a89e0f5f6437df973b088d1d70e1

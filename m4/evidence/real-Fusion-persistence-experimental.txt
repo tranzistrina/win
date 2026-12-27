@@ -1,0 +1,26 @@
+Separate non-public-write experiment; not the released safe desktop.
+Read-only DIAG4 SHA 8010753e3d7faa0a348f9eeefdf30bba555e67bf3e7d8c0616e70b2ceb3a5b42:
+verified VMware Virtual SATA Hard Drive exact identity, 2048 sectors, 512 bytes.
+READ DMA EXT opcode 25; CI cleared first with TFD C0; settled after 9 polls,
+TFD 40; PRDBC valid 512, PxIS 1, CI/SACT/SERR zero, D2H 00404034,
+UUID/CRC marker matched, quiesced close. No media change.
+
+Only fresh disposable 1MiB VMDK copied from fixture package, sole SATA CD port0
+and data port1, no other HDD, network or physical devices. Explicit experimental
+COMMIT-ONCE ISO SHA 6abde583ba7b5efc2558b01abac4cbc1833c5ee4e840158fadfc6dd37434f8c7.
+Actual Fusion screenshot M4 COMMIT ONCE PASS - POWER OFF:
+open status0, start generation1, transaction result0, final generation2,
+LOG.TXT content check pass1, successful writes 0x102 (258), flushes3,
+last opcode EA, phase8, TFD 40, close status0.
+Cold powered off, compared 1MiB extent to pristine (SHA
+151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042):
+10 differing sectors, min 258 max 268, all inside allowed LBA 258..514;
+marker, active prior bank, unused tail unaffected. Committed extent SHA
+3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa.
+Replaced CD only with VERIFY-ONLY ISO SHA
+1d061cf47513e69983953f8332eba84cbc91eb6051a89f36b06a41a47d83a9cc;
+same VM disk and SATA port. Cold boot M4 VERIFY LOG.TXT PASS - NO WRITES:
+generation2, LOG.TXT content check pass1, successful writes0, flushes0,
+last opcode25, phase8, full PRDBC512, close status0. Powered off; committed
+extent SHA unchanged. Test VM closed. This demonstrates guarded fixture
+persistence on actual Fusion, not writable production desktop or physical disk.

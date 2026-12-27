@@ -1,0 +1,11 @@
+New 1 MiB dedicated disk only-synthetic.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+New 1 MiB dedicated disk wrong.img; UUID 7dfc59e3-be69-48ff-9e09-9daec0ed6256; generation 1
+first-shell-boot: SATA dedicated 1037 reads / 258 writes / 3 flushes
+first-shell-boot PASS
+cold-shell-boot: SATA dedicated 774 reads / 0 writes / 0 flushes
+cold-shell-boot PASS
+forced-stop-shell: SATA dedicated 774 reads / 0 writes / 0 flushes
+forced-stop-shell PASS
+wrong-uuid-shell: SATA dedicated 1 reads / 0 writes / 0 flushes
+wrong-uuid-shell PASS
+no-disk-shell PASS

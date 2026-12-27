@@ -1,0 +1,43 @@
+{
+    "children": [
+        {
+            "name": "file",
+            "info": {
+                "children": [
+                ],
+                "virtual-size": 720896,
+                "filename": "out-disk/inh-Desk-M4.vmdk",
+                "format": "file",
+                "actual-size": 679936,
+                "format-specific": {
+                    "type": "file",
+                    "data": {
+                    }
+                },
+                "dirty-flag": false
+            }
+        }
+    ],
+    "virtual-size": 69206016,
+    "filename": "out-disk/inh-Desk-M4.vmdk",
+    "cluster-size": 65536,
+    "format": "vmdk",
+    "actual-size": 679936,
+    "format-specific": {
+        "type": "vmdk",
+        "data": {
+            "cid": 1400336893,
+            "parent-cid": 4294967295,
+            "create-type": "monolithicSparse",
+            "extents": [
+                {
+                    "virtual-size": 69206016,
+                    "filename": "out-disk/inh-Desk-M4.vmdk",
+                    "cluster-size": 65536,
+                    "format": ""
+                }
+            ]
+        }
+    },
+    "dirty-flag": false
+}
