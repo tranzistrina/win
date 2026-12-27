@@ -1,0 +1,15 @@
+New 1 MiB dedicated disk only-synthetic.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS first-boot: {'rd_operations': 1037, 'rd_bytes': 530944, 'wr_operations': 258, 'wr_bytes': 132096, 'flush_operations': 3}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa
+PASS second-boot: {'rd_operations': 774, 'rd_bytes': 396288, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa -> 3f6e5d46c24317c00d46087c434fcac85a78f28f8e5363790cbf4387a28f9cfa
+New 1 MiB dedicated disk policy-read-only.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS ro-policy: {'rd_operations': 0, 'rd_bytes': 0, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042
+New 1 MiB dedicated disk wrong-marker.img; UUID 7dfc59e3-be69-48ff-9e09-9daec0ed6256; generation 1
+PASS wrong-marker: {'rd_operations': 1, 'rd_bytes': 512, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 57288857d8fe1436d01efc48534b72e16550239ef0ffcb9b89163e4c607ff6f7 -> 57288857d8fe1436d01efc48534b72e16550239ef0ffcb9b89163e4c607ff6f7
+New 1 MiB dedicated disk wrong-identify.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS wrong-serial: {'rd_operations': 0, 'rd_bytes': 0, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042
+New 1 MiB dedicated disk lba-zero.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS lba-zero: {'rd_operations': 1, 'rd_bytes': 512, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042
+New 1 MiB dedicated disk lba-tail.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS lba-tail: {'rd_operations': 1, 'rd_bytes': 512, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042
+New 1 MiB dedicated disk write-io-error.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+PASS write-io-error: {'rd_operations': 2, 'rd_bytes': 1024, 'wr_operations': 0, 'wr_bytes': 0, 'flush_operations': 0}; sha256 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042 -> 151207bd7796691111fed809ede60f02e2e9121f7696d0d089429f2ff90db042
