@@ -1,6 +1,7 @@
 /* inh Desk. All UI paths, glyphs and artwork are original and local. */
 #include "efi.h"
 #include "font.h"
+#include "fb.h"
 
 #define W 800
 #define H 600
@@ -20,6 +21,22 @@ static u32 pix[H][W], *scaled;
 static u32 sw,sh,dw,dh;
 static gop *video;
 static system_table *sys;
+static framebuffer direct_fb;
+static int direct;
+typedef struct serial_io {
+ u32 version; void *reset,*set_attr,*set_ctl,*get_ctl;
+ status (*write)(struct serial_io*,usize*,void*);
+} serial_io;
+static serial_io *serial;
+static const guid serial_id={0xbb25cf6f,0xf1d4,0x11d2,{0x9a,0x0c,0x00,0x90,0x27,0x3f,0xc1,0xfd}};
+static void mark(const char*s){
+ if(!serial||!serial->write)return;
+ const char*p=s;while(*p)p++;
+ usize len=(usize)(p-s);serial->write(serial,&len,(void*)s);
+ char crlf[2]={'\r','\n'};len=2;serial->write(serial,&len,crlf);
+}
+static void hexdigits(char *out,u64 n){static const char*d="0123456789ABCDEF";for(int i=0;i<16;i++)out[i]=d[(n>>((15-i)*4))&15];out[16]=0;}
+
 static const guid gop_id={0x9042a9de,0x23dc,0x4a38,{0x96,0xfb,0x7a,0xde,0xd0,0x80,0x51,0x6a}};
 static const char *apps[]={"System info","Notes","Tally"};
 static const char *menu_names[]={"System info","Notes","Tally","Return to firmware","Restart VM"};
@@ -64,7 +81,7 @@ static void paint_desktop(void){
  rect(0,0,W,48,INK); rect(0,47,W,1,GOLD);
  logo(20,12); txt(60,12,"inh Desk",3,PAPER);
  txt(234,20,"SYSTEM LAB / EXPERIMENT 001",1,SKY);
- pill(638,14,66,"AARCH64",TEAL,PAPER); pill(715,14,64,"V 0.1.0",DARK,GOLD);
+ pill(638,14,66,"AARCH64",TEAL,PAPER); pill(715,14,64,"V 0.1.1",DARK,GOLD);
  txt(20,71,"Workbench",4,PAPER); txt(21,111,"SESSION 01  /  PERSONAL COMPUTING LAB",1,PAPER);
  rect(20,139,760,1,SKY);
  /* The left launch list remains visible at any focus. */
@@ -83,7 +100,7 @@ static void paint_desktop(void){
  window(x,y,535,300,apps[app],1);
  if(app==0){
    txt(x+19,y+54,"System profile",3,INK);
-   txt(x+20,y+89,"FIRMWARE SERVICES / LIVE",1,TEAL);
+   txt(x+20,y+89,direct?"DIRECT FRAMEBUFFER / LIVE":"GOP BLT / LIVE",1,TEAL);
    rect(x+18,y+111,499,1,GRAY);
    const char *labels[]={"Processor","Display","Firmware","Environment"};
    k=dec(mode,(int)sw); mode[k++]=' ';mode[k++]='x';mode[k++]=' ';dec(mode+k,(int)sh);
@@ -127,6 +144,21 @@ static void paint_desktop(void){
 }
 static status present(void){
  paint_desktop();
+ if(direct){
+   volatile u32 *dst=(volatile u32*)(usize)direct_fb.base;
+   u32 x0=(sw-dw)/2,y0=(sh-dh)/2;
+   u32 fill=fb_pixel(&direct_fb,INK);
+   for(u32 y=0;y<sh;y++){
+     volatile u32 *row=dst+(u64)y*direct_fb.pitch;
+     if(y<y0||y>=y0+dh){for(u32 x=0;x<sw;x++)row[x]=fill;continue;}
+     const u32*src=pix[(u64)(y-y0)*H/dh];
+     for(u32 x=0;x<x0;x++) row[x]=fill;
+     for(u32 x=0;x<dw;x++) row[x0+x]=fb_pixel(&direct_fb,src[(u64)x*W/dw]);
+     for(u32 x=x0+dw;x<sw;x++) row[x]=fill;
+   }
+   __asm__ volatile("dsb sy" ::: "memory");
+   return 0;
+ }
  if(dw==W&&dh==H) return video->blt(video,pix,2,0,0,(sw-dw)/2,(sh-dh)/2,dw,dh,W*4);
  for(u32 j=0;j<dh;j++){ const u32*row=pix[(u64)j*H/dh]; for(u32 i=0;i<dw;i++) scaled[j*dw+i]=row[(u64)i*W/dw]; }
  return video->blt(video,scaled,2,0,0,(sw-dw)/2,(sh-dh)/2,dw,dh,dw*4);
@@ -178,23 +210,36 @@ status efi_main(handle image, system_table*s){
  if(sw<320||sh<240||sw>16384||sh>16384){msg("inh Desk: unsupported firmware video dimensions.");return ERR(3);}
  dw=sw>1600?1600:sw; dh=(u32)((u64)dw*H/W);
  if(dh>sh){dh=sh;dw=(u32)((u64)dh*W/H);}
- if(dw!=W||dh!=H){st=b->alloc(2,(usize)dw*dh*4,(void**)&scaled);if(EFI_ERROR(st)){msg("inh Desk: framebuffer allocation failed.");return st;}}
+ direct=fb_init(&direct_fb,video->mode);
+#ifdef FORCE_BLT
+ direct=0;
+#endif
+ if(!direct && !video->blt){msg("inh Desk: no supported graphics path.");return ERR(3);}
+ if(!direct && (dw!=W||dh!=H)){st=b->alloc(2,(usize)dw*dh*4,(void**)&scaled);if(EFI_ERROR(st)){msg("inh Desk: framebuffer allocation failed.");return st;}}
  int vi=0; if(s->vendor)for(;vi<24&&s->vendor[vi];vi++){u16 c=s->vendor[vi];vendor[vi]=(char)((c>=32&&c<=126)?c:'?');}vendor[vi]=0;
  if(!vi){vendor[0]='?';vendor[1]=0;}
- msg("INH DESK 0.1.0 / NATIVE AARCH64 / GOP READY");
- if(s->out)s->out->cursor(s->out,0);
- u32 fill=INK; video->blt(video,&fill,0,0,0,0,0,sw,sh,0);
+ b->locate(&serial_id,(void*)0,(void**)&serial);
+ msg("INH DESK 0.1.1 / NATIVE AARCH64 / GOP READY");
+ char hex[17], geometry[96]; int q=0;
+ const char *fields[]={"FB base "," size "," pitch "," format "};
+ u64 values[]={video->mode->fb,video->mode->fb_size,video->mode->info->pitch,video->mode->info->format};
+ for(int i=0;i<4;i++){const char*f=fields[i];while(*f)geometry[q++]=*f++;hexdigits(hex,values[i]);int start=i<2?0:8;for(int j=start;j<16;j++)geometry[q++]=hex[j];}
+ geometry[q]=0;msg(geometry);
+ msg(direct?"PRESENT BEGIN / DIRECT":"PRESENT BEGIN / BLT");
+ mark(geometry);mark(direct?"M01 BEGIN DIRECT":"M01 BEGIN BLT");
+ int first=1;
  for(;;){
-   st=present(); if(EFI_ERROR(st))break;
+   st=present(); if(EFI_ERROR(st)){hexdigits(hex,st);msg("PRESENT FAILED");msg(hex);mark("M01 PRESENT FAILED");mark(hex);break;}
+   if(first){mark(direct?"M01 PRESENT OK DIRECT":"M01 PRESENT OK BLT");first=0;}
    usize index=0; key k={0}; st=b->wait(1,&s->in->ready,&index);
    if(EFI_ERROR(st))break;
    st=s->in->read(s->in,&k); if(st==ERR(6))continue; if(EFI_ERROR(st))break;
-   int result=input_key(k); if(result==1)break;
+   mark("M01 KEY RECEIVED");int result=input_key(k); if(result==1)break;
    if(result==2){if(s->rt&&s->rt->reset)s->rt->reset(0,0,0,(void*)0); break;}
  }
  if(scaled)b->free(scaled);
  if(restore<video->mode->count)video->set(video,restore);
- if(s->out)s->out->cursor(s->out,1);
+ 
  msg(EFI_ERROR(st)?"inh Desk: firmware I/O error.":"inh Desk: returned to firmware.");
  return st;
 }

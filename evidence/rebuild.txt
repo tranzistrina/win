@@ -1,3 +1,3 @@
-707c4fc4636682cd4d4e9d1bea5a797743dea87f8cec1083cca028ec44aaa279  inh-desk-arm64.iso
-69693d99efff22bf5e6bc4a9f6f6473301687145aa7769e362782c3ef0303ddf  BOOTAA64.EFI
-PASS: two builds in distinct fresh staging dirs are byte-for-byte identical (ISO and EFI).
+b21ee64678f06f331e50cf186e443b9b9fd40b2630ba743d1cf76e331505e186  inh-desk-arm64.iso
+3bf1699c1546f77034ce54bf4edfc3588cb472ffe3e98b3a4f88f1438d82dcda  BOOTAA64.EFI
+PASS: fresh rebuild byte-identical ISO and EFI

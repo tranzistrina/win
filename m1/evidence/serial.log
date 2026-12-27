@@ -1,0 +1,12 @@
+UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU QEMU CD-ROM " from PciRoot(0x0)/Pci(0x1,0x0)/Scsi(0x0,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU QEMU CD-ROM " from PciRoot(0x0)/Pci(0x1,0x0)/Scsi(0x0,0x0)
+M1: exiting firmware boot services.
+M1 PRE_EXIT_BOOT_SERVICES
+M1 POST_EXIT_BOOT_SERVICES
+M1 PAGE_ALLOCATOR PASS
+M1 CONVENTIONAL_MIB=222
+M1 MAP_DESCRIPTORS=82
+M1 EL=1
+M1 FRAMEBUFFER OK
+M1 HALTED (WFE)

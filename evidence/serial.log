@@ -1,8 +1,0 @@
-UEFI firmware (version 2025.02-8+deb13u1 built at 18:06:17 on Nov  8 2025)
-[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU QEMU CD-ROM " from PciRoot(0x0)/Pci(0x1,0x0)/Scsi(0x0,0x0)
-BdsDxe: starting Boot0001 "UEFI QEMU QEMU CD-ROM " from PciRoot(0x0)/Pci(0x1,0x0)/Scsi(0x0,0x0)
-INH DESK 0.1.0 / NATIVE AARCH64 / GOP READY
-inh Desk: returned to firmware.
-BdsDxe: loading Boot0000 "UiApp" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(462CAA21-7614-4503-836E-8AB6F4662331)
-BdsDxe: starting Boot0000 "UiApp" from Fv(64074AFE-340A-4BE6-94BA-91B5B4D0F71E)/FvFile(462CAA21-7614-4503-836E-8AB6F4662331)
-[2J[01;01H

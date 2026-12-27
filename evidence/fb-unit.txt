@@ -1,0 +1,1 @@
+PASS framebuffer format (RGB/BGR, RGB565, noncontiguous bitmasks) and geometry bounds assertions

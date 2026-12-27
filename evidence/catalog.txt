@@ -1,5 +1,0 @@
-El Torito catalog  : 33  1
-El Torito cat path : /EFI/BOOT.CAT
-El Torito images   :   N  Pltf  B   Emul  Ld_seg  Hdpt  Ldsiz         LBA
-El Torito boot img :   1  UEFI  y   none  0x0000  0x00  16384          34
-El Torito img path :   1  /EFI/EFIBOOT.IMG

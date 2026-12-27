@@ -6,6 +6,7 @@ import argparse,json,os,shutil,select,subprocess,tempfile,time
 from pathlib import Path
 from PIL import Image,ImageChops
 ap=argparse.ArgumentParser()
+ap.add_argument('--gpu',default='virtio-gpu-pci',choices=['virtio-gpu-pci','ramfb'])
 ap.add_argument('--iso',type=Path,default=Path('out/inh-desk-arm64.iso'))
 ap.add_argument('--out',type=Path,default=Path('evidence'))
 ap.add_argument('--firmware',type=Path,default=Path(os.environ.get('AAVMF','/usr/share/AAVMF')))
@@ -22,7 +23,7 @@ def run(t):
    '-drive',f'if=pflash,unit=0,format=raw,readonly=on,file={code}',
    '-drive',f'if=pflash,unit=1,format=raw,file={var}',
    '-device','virtio-scsi-pci,id=scsi','-drive',f'if=none,id=cd,format=raw,media=cdrom,readonly=on,file={a.iso.resolve()}',
-   '-device','scsi-cd,drive=cd,bootindex=1','-device','virtio-gpu-pci',
+   '-device','scsi-cd,drive=cd,bootindex=1','-device',a.gpu,
    '-device','qemu-xhci','-device','usb-kbd','-net','none','-display','none','-monitor','none',
    '-serial',f'file:{out}/serial.log','-qmp','stdio']
   if os.getenv('QEMU_DATA_DIR'):cmd[1:1]=['-L',os.environ['QEMU_DATA_DIR']]

@@ -1,0 +1,3 @@
+4adee69a675a4310aa0beb6ee9e84755436c678fd12fa140505c144a689dd81a  inh-desk-arm64.iso
+7a7d9eeac2b7345415aefdb97013f8dcc87d5779fd9744bed80baa5801e4fbb2  BOOTAA64.EFI
+PASS: fresh rebuild byte-identical ISO and EFI

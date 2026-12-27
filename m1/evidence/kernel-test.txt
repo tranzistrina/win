@@ -1,0 +1,5 @@
+PASS native kernel drew framebuffer after successful ExitBootServices
+PASS post-UEFI PL011: ExitBootServices, page allocator and WFE markers observed
+/workspace/shared/win-arm64-m1/tests/qemu_kernel.py:67: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  req((101,239,155) in desktop.crop((30,339,300,353)).getdata(),'allocator PASS text absent from screenshot')
+PASS reserved page arena (distinct page patterns + exhaustion) confirmed on serial and framebuffer
