@@ -1,0 +1,5 @@
+PASS optical boot -> 800x600 graphical desktop / System info
+PASS Tab -> Notes; 3 ASCII keys changed glyph area, 3 Backspaces restored it
+PASS Tally Up/Down and reset restored the counter
+PASS menu arrows/Enter, confirmation and cancel on return/restart
+PASS confirmed exit -> firmware; observed serial marker
