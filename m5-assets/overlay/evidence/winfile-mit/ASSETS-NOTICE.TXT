@@ -1,0 +1,40 @@
+Microsoft WinFile original_plus artwork
+Source: https://github.com/microsoft/winfile/tree/original_plus
+Commit: b25c3426d88858b7612cc25fedfbe63d4649e305
+The original WinFile source and assets in this tagged release are MIT licensed.
+This derivative artwork table uses only the listed icon and bitmap cells.
+No Microsoft executable, original Windows 3.1 operating system, font or cursor is included.
+Generated header SHA256: 8884f238d7a9b2da190a56629b78bc5ccde582e1f8f98a3d5cc0382df47732d5
+
+Asset provenance:
+IC_FILES: src/winfile.ico SHA256 5b902d451f753fbf90f6f556fa0d0c93e30f7d33d9e6e79a197cad6c494e88d4 {"directory_dimensions": [32, 32], "id": 2, "language": null, "offset": 342, "sha256": "ad7e68cb565a81890a51e11637b90fc4612557886ee76af81c4f03606ec72a2f", "size": 744, "type": "ICON"}
+IC_FOLDER: src/wfdir.ico SHA256 2ead260376d9db3b5863ce931b5c8680376eab37c1b6c9df10f99b46fbd69e71 {"directory_dimensions": [32, 32], "id": 2, "language": null, "offset": 342, "sha256": "0a7faeb4231ef39884addbab5dd4ffc71498e2f66fa35b88924ae3777d535c99", "size": 744, "type": "ICON"}
+TOOLBAR_DIR_CLOSED: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [80, 0, 16, 16]}
+TOOLBAR_DIR_OPEN: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [112, 0, 16, 16]}
+TOOLBAR_DRIVE_APPS: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [0, 46, 16, 9]}
+TOOLBAR_DRIVE_DATA: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [69, 46, 16, 9]}
+TOOLBAR_FILE_APP: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [0, 0, 16, 16]}
+TOOLBAR_FILE_DOC: src/wbbitmap.bmp SHA256 ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3 {"color_key": ["00ff00", "ff00ff"], "crop": [16, 0, 16, 16]}
+
+----- Unmodified Microsoft MIT license -----
+    MIT License
+
+    Copyright (c) Microsoft Corporation. All rights reserved.
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE

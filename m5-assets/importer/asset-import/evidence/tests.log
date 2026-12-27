@@ -1,0 +1,12 @@
+test_containers (test_assets.Test.test_containers) ... ok
+test_decoding (test_assets.Test.test_decoding) ... ok
+test_fonts (test_assets.Test.test_fonts) ... ok
+test_mapping_and_cli (test_assets.Test.test_mapping_and_cli) ... ok
+test_mutation (test_assets.Test.test_mutation) ... ok
+test_reject (test_assets.Test.test_reject) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.318s
+
+OK
+MUTATIONS 492 1008

@@ -1,0 +1,104 @@
+{
+  "slots": {
+    "IC_FILES": {
+      "file": "assets/winfile.ico",
+      "type": "ICON",
+      "id": 2
+    },
+    "IC_FOLDER": {
+      "file": "assets/wfdir.ico",
+      "type": "ICON",
+      "id": 2
+    },
+    "TOOLBAR_DRIVE_APPS": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        0,
+        46,
+        16,
+        9
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    },
+    "TOOLBAR_DRIVE_DATA": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        69,
+        46,
+        16,
+        9
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    },
+    "TOOLBAR_DIR_OPEN": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        112,
+        0,
+        16,
+        16
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    },
+    "TOOLBAR_DIR_CLOSED": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        80,
+        0,
+        16,
+        16
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    },
+    "TOOLBAR_FILE_APP": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        0,
+        0,
+        16,
+        16
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    },
+    "TOOLBAR_FILE_DOC": {
+      "file": "assets/wbbitmap.bmp",
+      "type": "BITMAP",
+      "id": 1,
+      "crop": [
+        16,
+        0,
+        16,
+        16
+      ],
+      "color_key": [
+        "00ff00",
+        "ff00ff"
+      ]
+    }
+  }
+}

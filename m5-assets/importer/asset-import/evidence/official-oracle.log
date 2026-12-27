@@ -1,0 +1,13 @@
+/workspace/scratch/016e2453a7d5/m5-asset-import/tests/check_official.py:22: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for rgba,v,k in zip(im.getdata(),obj.rgb,obj.mask):
+/workspace/scratch/016e2453a7d5/m5-asset-import/tests/check_official.py:28: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  for (r,g,b),v,k in zip(im.getdata(),obj.rgb,obj.mask):
+PASS IC_FILES 32 32 99d956002284cc94f236c51a148d1e72fc75059b3e964e6f1acaa85f5d0bd0b4
+PASS IC_FOLDER 32 32 cbd360267513d1a527b656c64de19a66f6f04bae5da8e7117be2740bd441b77f
+PASS TOOLBAR_DIR_CLOSED 16 16 ff6f330f89091e3b5015c18486cc48617dff4d91bf0054ba5515957623286dcc
+PASS TOOLBAR_DIR_OPEN 16 16 57e13eef08235c23dfa3c7d7229f6ee4b64fe9bf0f2dc110d5bdc77856fb0bcb
+PASS TOOLBAR_DRIVE_APPS 16 9 2df5643740c00160a81d2d2a3306805ecefb9c1fc605fd05c55dcc5fe78e6fdc
+PASS TOOLBAR_DRIVE_DATA 16 9 ec0c124788faaa189e5b620791d8a890f2f9d1eb743d9b56cbb7f29b2d9b2142
+PASS TOOLBAR_FILE_APP 16 16 9f5c042d1c3374e0e5f91277116bcd829f1df8297958e6f1ae7dbb31454de88c
+PASS TOOLBAR_FILE_DOC 16 16 dd143d9a238193912ade1f973131106fa3c438a5eff767cb4e8ef543bd49e321
+PASS 8 slots, 3360 pixels, 4 source hashes

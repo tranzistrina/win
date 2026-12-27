@@ -1,0 +1,345 @@
+{
+  "format": "inh-private-assets-1",
+  "private": true,
+  "generated_header_sha256": "8884f238d7a9b2da190a56629b78bc5ccde582e1f8f98a3d5cc0382df47732d5",
+  "slots": {
+    "IC_FILES": {
+      "source_file": "winfile.ico",
+      "source_sha256": "5b902d451f753fbf90f6f556fa0d0c93e30f7d33d9e6e79a197cad6c494e88d4",
+      "source_kind": "ICO",
+      "resource": {
+        "type": "ICON",
+        "id": 2,
+        "language": null,
+        "offset": 342,
+        "size": 744,
+        "sha256": "ad7e68cb565a81890a51e11637b90fc4612557886ee76af81c4f03606ec72a2f",
+        "directory_dimensions": [
+          32,
+          32
+        ]
+      },
+      "converted": {
+        "kind": "image",
+        "width": 32,
+        "height": 32,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "99d956002284cc94f236c51a148d1e72fc75059b3e964e6f1acaa85f5d0bd0b4"
+      },
+      "preview_sha256": "ec073267dc37ea9e45efdf64cc58c8d95efb49a3248693eda09701f34973a051"
+    },
+    "IC_FOLDER": {
+      "source_file": "wfdir.ico",
+      "source_sha256": "2ead260376d9db3b5863ce931b5c8680376eab37c1b6c9df10f99b46fbd69e71",
+      "source_kind": "ICO",
+      "resource": {
+        "type": "ICON",
+        "id": 2,
+        "language": null,
+        "offset": 342,
+        "size": 744,
+        "sha256": "0a7faeb4231ef39884addbab5dd4ffc71498e2f66fa35b88924ae3777d535c99",
+        "directory_dimensions": [
+          32,
+          32
+        ]
+      },
+      "converted": {
+        "kind": "image",
+        "width": 32,
+        "height": 32,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "cbd360267513d1a527b656c64de19a66f6f04bae5da8e7117be2740bd441b77f"
+      },
+      "preview_sha256": "4a92b97340f75b60a1aeb887f55556ca2e642f8f4b8a3ecc49794e38a5deb97e"
+    },
+    "TOOLBAR_DIR_CLOSED": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 16,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "ff6f330f89091e3b5015c18486cc48617dff4d91bf0054ba5515957623286dcc"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          80,
+          0,
+          16,
+          16
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "76932fc3d16a58baf6fe3181d4e8ac6b8a446ce1be04e74a9ea094f924eaafd6"
+    },
+    "TOOLBAR_DIR_OPEN": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 16,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "57e13eef08235c23dfa3c7d7229f6ee4b64fe9bf0f2dc110d5bdc77856fb0bcb"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          112,
+          0,
+          16,
+          16
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "a67a86c2e02b3b032ca5b2e8d5b206cf51768941bbea0da95fa441b2cc201a29"
+    },
+    "TOOLBAR_DRIVE_APPS": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 9,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "2df5643740c00160a81d2d2a3306805ecefb9c1fc605fd05c55dcc5fe78e6fdc"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          0,
+          46,
+          16,
+          9
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "7fd9ee08d5a2f16b4b3c6ab47f0dac0813af2aca7ad802b99fe4f429c13c4d62"
+    },
+    "TOOLBAR_DRIVE_DATA": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 9,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "ec0c124788faaa189e5b620791d8a890f2f9d1eb743d9b56cbb7f29b2d9b2142"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          69,
+          46,
+          16,
+          9
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "ff371fdc761f515b09cfb6852136cd02c7581fe3494cc87b77501e6280a53d69"
+    },
+    "TOOLBAR_FILE_APP": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 16,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "9f5c042d1c3374e0e5f91277116bcd829f1df8297958e6f1ae7dbb31454de88c"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          0,
+          0,
+          16,
+          16
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "24ca4238d38feaf888da80b478ad1c633b0245226d263677e77ce11a8c4217ba"
+    },
+    "TOOLBAR_FILE_DOC": {
+      "source_file": "wbbitmap.bmp",
+      "source_sha256": "ed3048f4734d41be5390216eb0e76cc23d645679cbfc7fc9e8df6dbe6f4943b3",
+      "source_kind": "BMP",
+      "resource": {
+        "type": "BITMAP",
+        "id": 1,
+        "language": null,
+        "offset": 14,
+        "size": 6704,
+        "sha256": "fb06e61c41e9564517da3d415f444517b2786c98b48ef85a5ee6de26346246b2",
+        "DIB_pixel_offset": 104
+      },
+      "converted": {
+        "kind": "image",
+        "width": 16,
+        "height": 16,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "dd143d9a238193912ade1f973131106fa3c438a5eff767cb4e8ef543bd49e321"
+      },
+      "original_decoded": {
+        "kind": "image",
+        "width": 240,
+        "height": 55,
+        "hotspot": [
+          0,
+          0
+        ],
+        "decoded_sha256": "093c5b055e8968c19f410dfc9977bc59058d1736ae7dadb14e7e5eaea4398cf8"
+      },
+      "transform": {
+        "crop": [
+          16,
+          0,
+          16,
+          16
+        ],
+        "color_key": [
+          "00ff00",
+          "ff00ff"
+        ]
+      },
+      "preview_sha256": "8112dbc63e0f33cb6f9120652259b82577bc2c26ab52372c09ac297e0d8b5568"
+    }
+  }
+}

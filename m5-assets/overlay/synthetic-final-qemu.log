@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/016e2453a7d5/m5-local-assets/tests/qemu_local_assets.py", line 82, in <module>
+    require(pixel(cursor,619,70)==(0,0,255) and pixel(cursor,620,70)==(0,255,255) and pixel(cursor,621,70)==(255,255,255) and pixel(cursor,620,71)==(0,0,0),'actual imported cursor AND/XOR/hotspot')
+  File "/workspace/scratch/016e2453a7d5/m5-local-assets/tests/qemu_local_assets.py", line 14, in require
+    if not cond: raise RuntimeError(why)
+                 ^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: actual imported cursor AND/XOR/hotspot
