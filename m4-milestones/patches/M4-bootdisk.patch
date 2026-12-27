@@ -1,0 +1,634 @@
+--- a/src/kernel.c
++++ b/src/kernel.c
+@@ -2,6 +2,9 @@
+ #include "efi.h"
+ #include "m23_bind.h"
+ #include "m3_sata.h"
++#ifdef M4_DISK_BOOT
++#include "m4_bootdisk.h"
++#endif
+ #include "font.h"
+ #include "fb.h"
+ #include "gic_types.h"
+@@ -212,10 +215,19 @@
+    m3_timer_status(irq_ready,0);
+    uart("M3 DESKTOP START AFTER OWN TTBR0\n");
+    launch_fs source;
++#ifdef M4_DISK_BOOT
++   int mounted=m4_bootdisk_mount();breadcrumb(7,mounted?0x65ef9b:0xf57979);
++   int sourced=mounted&&m4_bootdisk_source(&source);
++#else
+    int mounted=m3_sata_mount();breadcrumb(7,mounted?0x65ef9b:0xf57979);
+    int sourced=mounted&&m3_sata_source(&source);
++#endif
+    int ran=sourced&&m3_desktop_run_with_source(&source,"/APPS");
++#ifdef M4_DISK_BOOT
++   int closed=m4_bootdisk_close();
++#else
+    int closed=m3_sata_close();
++#endif
+    int stopped=m3_timer_finish(irq_ready);
+    uart(ran&&closed&&stopped?"M3 DESKTOP SHUTDOWN PASS\n":"M3 DESKTOP ENDED WITH ERROR\n");
+    if(!(ran&&closed&&stopped)){
+@@ -224,7 +236,12 @@
+       m3_usb_progress("SATA MOUNT / SOURCE",(mounted?1u:0)|(sourced?2u:0));
+       m3_usb_progress("SHELL STAGE",m3_shell_stage());
+       m3_usb_progress("RUN / SATA CLOSE / TIMER STOP",(ran?1u:0)|(closed?2u:0)|(stopped?4u:0));
+-      m3_sata_dump_status();m23_dump_status();
++#ifdef M4_DISK_BOOT
++      m3_usb_progress("BOOT DISK STAGE",m4_bootdisk_stage());
++#else
++      m3_sata_dump_status();
++#endif
++      m23_dump_status();
+    }
+    box(0,0,h.fb.w,h.fb.h,0x112a32);
+    letters(30,40,ran&&closed&&stopped?"Desktop closed - safe to power off":"Desktop stopped - check device status",2,ran&&closed&&stopped?0x65ef9b:0xf57979);
+@@ -272,11 +289,20 @@
+    uart("M23 INPUT PLATFORM UNSUPPORTED BEFORE EBS\n");
+    pre_fail("XHCI prep refused",m23_prepare_stage());
+  }
++#ifdef M4_DISK_BOOT
++ letters(20,140,"BOOT ESP / READONLY APPS PREFETCH",2,0x65ef9b);
++ if(!m4_bootdisk_prepare(s,loaded->device)){
++   uart("M4 BOOT DISK PREFETCH REFUSED BEFORE EBS\n");
++   pre_fail("Boot ESP/APPS.IMG refused",m4_bootdisk_stage());
++ }
++ uart("M4 BOOT DISK PREFETCH EXACT READ COMPLETE\n");
++#else
+  letters(20,140,"PCI / PREPARE SATA",2,0x65ef9b);
+  if(!m3_sata_prepare(s)){
+    uart("M3 SATA PLATFORM UNSUPPORTED BEFORE EBS\n");
+    pre_fail("SATA prep refused",m3_sata_prepare_stage());
+  }
++#endif
+  h.pages=ARENA_PAGES;
+  st=b->alloc_pages(0,2,h.pages,&h.arena);
+  if(EFI_ERROR(st)){pre_fail("Allocator arena unavailable",(u32)st);}
+--- a/src/mmu.h
++++ b/src/mmu.h
+@@ -158,12 +158,14 @@
+  if(!m23_bar_span()||!span(m23_bar(),m23_bar_span(),1,0)||!span(m23_cfg(),4096,1,0)||
+     !planned(m23_bar(),1,0)||!planned(m23_bar()+m23_bar_span()-1,1,0)||
+     !planned(m23_cfg(),1,0)){mmu_reason=14;return 0;}
++#ifndef M4_DISK_BOOT
+  /* Native optical media: only the selected SATA PCI function, BAR and DMA allocation. */
+  if(!m3_sata_bar_span()||!span(m3_sata_bar(),m3_sata_bar_span(),1,0)||
+     !span(m3_sata_cfg(),4096,1,0)||!span(m3_sata_dma(),m3_sata_dma_span(),1,0)||
+     !planned(m3_sata_bar(),1,0)||!planned(m3_sata_bar()+m3_sata_bar_span()-1,1,0)||
+     !planned(m3_sata_cfg(),1,0)||!planned(m3_sata_dma(),1,0)||
+     !planned(m3_sata_dma()+m3_sata_dma_span()-1,1,0)){mmu_reason=15;return 0;}
++#endif
+  prepare_gic_maps();
+  for(unsigned gi=0;gi<ngpages;gi++)if(!addpage(gpages[gi],1,0)){mmu_reason=11;return 0;}
+ #if defined(M12_NEGATIVE_TEST) && M12_NEGATIVE_TEST == 2
+@@ -212,8 +214,13 @@
+  }
+  /* Independently probe permissions and the new table base, before claiming OK. */
+  u64 pc=(usize)brk_site,sp=(usize)&pc;
++#ifdef M4_DISK_BOOT
++ int tr=identity(pc,0)&&identity(sp,1)&&identity(h.pt_pool,1)&&identity(h.arena,1)&&identity(h.fb.base,1)&&
++       (!h.uart||identity(h.uart,1))&&identity(m23_bar(),1)&&identity(m23_cfg(),1)&&gpages_identity();
++#else
+  int tr=identity(pc,0)&&identity(sp,1)&&identity(h.pt_pool,1)&&identity(h.arena,1)&&identity(h.fb.base,1)&&
+        (!h.uart||identity(h.uart,1))&&identity(m3_sata_bar(),1)&&identity(m3_sata_cfg(),1)&&identity(m3_sata_dma(),1)&&identity(m23_bar(),1)&&identity(m23_cfg(),1)&&gpages_identity();
++#endif
+  int guard=(par_for(0,0)&1)!=0,ro=(par_for(pc,1)&1)!=0;
+  uart(tr?"M12 TRANSLATION PASS\n":"M12 TRANSLATION FAIL\n");
+  uart(guard?"M12 GUARD VA0 FAULT PASS\n":"M12 GUARD VA0 FAULT FAIL\n");
+--- a/tools/build.sh
++++ b/tools/build.sh
+@@ -10,6 +10,9 @@
+ umask 022
+ export TZ=UTC LC_ALL=C SOURCE_DATE_EPOCH=1704067200
+ DESKFLAGS="${DESKFLAGS:-}"
++BUILD_DISK="${BUILD_DISK:-0}"
++DISK_SOURCE=
++if [ "$BUILD_DISK" = 1 ]; then DESKFLAGS="$DESKFLAGS -DM4_DISK_BOOT"; DISK_SOURCE=src/m4_bootdisk.c; fi
+ CC=${CC:-clang-19}; LINK_TOOL=${LINK_TOOL:-${LINK:-lld-link-19}}; unset LINK; XORRISO=${XORRISO:-xorriso}; PYTHON=${PYTHON:-python3}
+ if [ "${ALLOW_OTHER_TOOLS:-0}" != 1 ]; then
+  "$CC" --version | head -1 | grep -Eq 'clang version 19\.1\.7([[:space:]]|$)' || { echo 'Required: clang 19.1.7' >&2; exit 1; }
+@@ -22,7 +25,7 @@
+  "$PYTHON" tools/make_fileprobe.py "$TMP/FILEPROB.EXE" "$TMP/fileprobe_data.h"
+  INC="-I$TMP -Isrc -Imodules/ahci -Imodules/iso9660 -Imodules/launcher_iso -Imodules/input -Imodules/app -Imodules/user_msg -Imodules/launcher -Imodules/usergdi -Imodules/fat -Imodules/fileapi -Imodules/resapi -Imodules/ne -Imodules/x86 -Imodules/win16 -Imodules/window -Imodules/tasking"
+  FLAGS="${CPPFLAGS:-} --target=aarch64-pc-windows-msvc -std=c17 -O2 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -fno-builtin -mno-stack-arg-probe -mgeneral-regs-only -mstrict-align $DESKFLAGS $INC"
+- for f in src/kernel.c src/m3_sata.c modules/ahci/ahci.c modules/ahci/pci_ahci.c modules/iso9660/iso9660.c modules/launcher_iso/launcher_iso.c src/m23_bind.c modules/input/hid.c modules/input/hid_win16.c modules/input/usb_boot.c modules/input/xh_multi.c src/shell.c src/mini_runtime.c modules/ne/ne.c modules/ne/ne_resources.c modules/x86/x86.c modules/win16/memory.c modules/win16/local.c modules/win16/objects.c modules/win16/dispatch.c modules/window/wm.c modules/window/raster.c modules/tasking/task.c modules/app/app.c modules/launcher/launcher.c modules/user_msg/user_msg.c modules/usergdi/usergdi.c modules/fat/w31fat.c modules/fat/ram_device.c modules/fileapi/w16file.c modules/resapi/resapi.c; do
++ for f in $DISK_SOURCE src/kernel.c src/m3_sata.c modules/ahci/ahci.c modules/ahci/pci_ahci.c modules/iso9660/iso9660.c modules/launcher_iso/launcher_iso.c src/m23_bind.c modules/input/hid.c modules/input/hid_win16.c modules/input/usb_boot.c modules/input/xh_multi.c src/shell.c src/mini_runtime.c modules/ne/ne.c modules/ne/ne_resources.c modules/x86/x86.c modules/win16/memory.c modules/win16/local.c modules/win16/objects.c modules/win16/dispatch.c modules/window/wm.c modules/window/raster.c modules/tasking/task.c modules/app/app.c modules/launcher/launcher.c modules/user_msg/user_msg.c modules/usergdi/usergdi.c modules/fat/w31fat.c modules/fat/ram_device.c modules/fileapi/w16file.c modules/resapi/resapi.c; do
+     "$CC" $FLAGS -c "$f" -o "$TMP/$(basename "$f" .c).obj"
+  done
+  "$CC" --target=aarch64-pc-windows-msvc -c src/enter.S -o "$TMP/enter.obj"
+@@ -30,6 +33,28 @@
+  "$CC" --target=aarch64-pc-windows-msvc -c src/vectors.S -o "$TMP/vectors.obj"
+ )
+ "$LINK_TOOL" /machine:arm64 /subsystem:efi_application /entry:efi_main /nodefaultlib /dynamicbase /nxcompat /timestamp:0 /filealign:512 /opt:ref /opt:icf "/out:$TMP/BOOTAA64.EFI" "$TMP"/*.obj
++if [ "$BUILD_DISK" = 1 ]; then
++ "$PYTHON" "$ROOT/tools/make_bootdisk.py" --efi "$TMP/BOOTAA64.EFI" --out "$TMP/inh-desk-arm64.raw" \
++  --app "$TMP/GDITEST.EXE" --app "$TMP/FILEPROB.EXE" --app "$ROOT/modules/user_msg/fixtures/MSGDEMO.EXE" \
++  --app "$ROOT/modules/x86/fixtures/BITS.EXE" --app "$ROOT/modules/x86/fixtures/DECI.EXE"
++ "$PYTHON" - "$TMP" "$OUT" <<'PYHASH'
++from pathlib import Path
++from hashlib import sha256
++import shutil,sys
++source,target=map(Path,sys.argv[1:])
++names=('inh-desk-arm64.raw','BOOTAA64.EFI')
++# Explicit new output files only; never overwrite, follow a destination
++# symlink, or open a preexisting block device. Users should pick a new OUT.
++if any((target/f).exists() or (target/f).is_symlink() for f in names+('SHA256SUMS',)):
++ raise SystemExit('Refusing to overwrite: choose a fresh disk output directory')
++for name in names:
++ with (source/name).open('rb') as src,(target/name).open('xb') as dst:shutil.copyfileobj(src,dst)
++s=''.join(sha256((target/f).read_bytes()).hexdigest()+'  '+f+'\n' for f in names)
++with (target/'SHA256SUMS').open('x',encoding='ascii') as f:f.write(s)
++print(s,end='')
++PYHASH
++ exit 0
++fi
+ mkdir -p "$TMP/cd/EFI/BOOT" "$TMP/cd/APPS"
+ cp "$TMP/GDITEST.EXE" "$TMP/FILEPROB.EXE" "$ROOT/modules/user_msg/fixtures/MSGDEMO.EXE" "$TMP/cd/APPS/"
+ cp "$ROOT/modules/x86/fixtures/BITS.EXE" "$ROOT/modules/x86/fixtures/DECI.EXE" "$TMP/cd/APPS/"
+--- /dev/null
++++ b/src/m4_bootdisk.c
+@@ -0,0 +1,91 @@
++/* A dedicated GPT/ESP test boot image. Read only the loaded-image device's
++ * SimpleFileSystem before ExitBootServices, never enumerate/write other disks. */
++#include "m4_bootdisk.h"
++#include "w31fat_ram.h"
++#include "guest.h"
++#define BUNDLE_BYTES (512U*512U)
++static _Alignas(4096) u8 bundle[BUNDLE_BYTES];
++static w31f_volume volume;static struct w31f_ram ram;
++static unsigned stage,prepared,mounted;
++typedef struct file file;
++struct file { u64 revision;status(*open)(file*,file**,const u16*,u64,u64);
++    status(*close)(file*);void*delete;status(*read)(file*,usize*,void*); };
++typedef struct fs fs;
++struct fs {u64 revision;status(*root)(fs*,file**);};
++_Static_assert(OFF(file,read)==32&&OFF(fs,root)==8,"UEFI file ABI");
++static const guid sfs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
++static const guid path_guid={0x09576e91,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
++static const u8 part_id[16]={0x55,0xbc,0xa4,0x52,0x06,0x9c,0xd8,0x4e,0x90,0x1a,0x49,0x4e,0x48,0x45,0x53,0x50};
++static int eq(const void*a,const void*b,unsigned n){const u8*x=a,*y=b;while(n--)if(*x++!=*y++)return 0;return 1;}
++static u32 le32(const u8*p){return (u32)p[0]|((u32)p[1]<<8)|((u32)p[2]<<16)|((u32)p[3]<<24);}
++static u64 le64(const u8*p){return le32(p)|((u64)le32(p+4)<<32);}
++static int mapped(u64 a){
++ u64 el,par,c;__asm__ volatile("mrs %0,CurrentEL":"=r"(el));
++ if(el==4){__asm__ volatile("mrs %0,sctlr_el1":"=r"(c));if(!(c&1))return 1;__asm__ volatile("at s1e1r,%0; isb"::"r"(a):"memory");}
++ else if(el==8){__asm__ volatile("mrs %0,sctlr_el2":"=r"(c));if(!(c&1))return 1;__asm__ volatile("at s1e2r,%0; isb"::"r"(a):"memory");}
++ else return 0;
++ __asm__ volatile("mrs %0,par_el1":"=r"(par));return !(par&1);
++}
++static int range(const void*p,unsigned n){
++ u64 a=(usize)p;if(a<4096||!n||a>~0ULL-n)return 0;
++ for(u64 x=a&~4095ULL;;x+=4096){if(!mapped(x))return 0;if(a+n-1-x<4096)break;}return 1;
++}
++static int expected_partition(system_table*s,handle dev){
++ const u8*p=0;if(EFI_ERROR(s->bs->handle_protocol(dev,&path_guid,(void**)&p))||!p)return 0;
++ unsigned off=0,seen=0;
++ for(unsigned i=0;i<64;i++){
++   if(off>4092||!range(p+off,4))return 0;
++   const u8*n=p+off;unsigned len=(unsigned)n[2]|((unsigned)n[3]<<8);
++   if(len<4||len>4096-off||!range(n,len))return 0;
++   if(n[0]==0x7f)return n[1]==0xff&&len==4&&seen==1;
++   if(n[0]==4&&n[1]==1){
++     if(++seen!=1||len!=42||le32(n+4)!=1||le64(n+8)!=2048||le64(n+16)!=131072||
++        !eq(n+24,part_id,16)||n[40]!=2||n[41]!=2)return 0;
++   }else if(n[0]==4&&n[1]==2)return 0; /* not an optical boot handle */
++   off+=len;
++ }
++ return 0;
++}
++int m4_bootdisk_prepare(system_table*s,handle dev){
++ stage=1;if(prepared||!s||!s->bs||!dev||!expected_partition(s,dev))return 0;
++ stage=2;fs*v=0;
++ if(EFI_ERROR(s->bs->handle_protocol(dev,&sfs_guid,(void**)&v))||!v||!v->root)return 0;
++ stage=3;file*r=0,*f=0;
++ if(EFI_ERROR(v->root(v,&r))||!r||!r->open||!r->close)return 0;
++ static const u16 path[]={'\\','A','P','P','S','.','I','M','G',0};
++ stage=4;int ok=0;
++ if(EFI_ERROR(r->open(r,&f,path,1,0))||!f||!f->read||!f->close)goto done;
++ stage=5;unsigned pos=0;
++ while(pos<BUNDLE_BYTES){
++   usize n=BUNDLE_BYTES-pos;if(n>65536)n=65536;
++   usize wanted=n;
++   if(EFI_ERROR(f->read(f,&n,bundle+pos))||n!=wanted)goto done;
++   pos+=(unsigned)n;
++ }
++ stage=6;u8 extra;usize n=1;
++ if(EFI_ERROR(f->read(f,&n,&extra))||n!=0)goto done;
++ stage=7;ok=1;
++done:
++ if(f&&f->close&&EFI_ERROR(f->close(f)))ok=0;
++ if(EFI_ERROR(r->close(r)))ok=0;
++ if(ok){prepared=1;stage=8;}return ok;
++}
++int m4_bootdisk_mount(void){
++ stage=9;if(!prepared||mounted)return 0;
++ /* Ram device has no write callback; normal guest FILEPROB writes only its
++    separate volatile scratch FAT. Audit manifest/geometry before launcher. */
++ if(w31f_ram_mount(&volume,&ram,bundle,sizeof bundle,W31F_SUPERFLOPPY,0)!=W31F_OK||
++    volume.total!=BUNDLE_BYTES/512||volume.bits!=12||volume.dev.write||w31f_check(&volume)!=W31F_OK)return 0;
++ stage=10;static const char marker[]="INH DESK BOOT APPS V1\n";
++ w31f_entry meta;usize got=0;char buf[sizeof marker];
++ if(w31f_stat(&volume,"/DISK.ID",&meta)!=W31F_OK||meta.size!=sizeof marker-1||
++    w31f_read(&volume,"/DISK.ID",0,buf,sizeof buf,&got)!=W31F_OK||
++    got!=sizeof marker-1||!eq(buf,marker,(unsigned)got))return 0;
++ stage=11;mounted=1;
++ m2_log("M4 BOOT ESP APPS PREFETCH READONLY FAT12 MOUNT PASS AFTER OWN TTBR0\n");return 1;
++}
++int m4_bootdisk_source(launch_fs*d){
++ if(!d||!mounted||!volume.mounted||volume.dev.write)return 0;*d=launch_fat_source(&volume);return 1;
++}
++int m4_bootdisk_close(void){mounted=0;prepared=0;volume.mounted=0;m2_log("M4 BOOT DISK SOURCE CLOSED (READONLY)\n");return 1;}
++unsigned m4_bootdisk_stage(void){return stage;}
+--- /dev/null
++++ b/src/m4_bootdisk.h
+@@ -0,0 +1,10 @@
++#ifndef M4_BOOTDISK_H
++#define M4_BOOTDISK_H
++#include "efi.h"
++#include "launcher.h"
++int m4_bootdisk_prepare(system_table *,handle device); /* read-only before EBS */
++int m4_bootdisk_mount(void); /* bounded immutable FAT prefetch, no EFI calls */
++int m4_bootdisk_source(launch_fs *);
++int m4_bootdisk_close(void);
++unsigned m4_bootdisk_stage(void);
++#endif
+--- /dev/null
++++ b/tools/make_bootdisk.py
+@@ -0,0 +1,132 @@
++#!/usr/bin/env python3
++"""Build a NEW deterministic GPT/FAT32 EFI virtual boot disk from original files.
++No mount, sudo, loop device, direct block device, or existing disk mutation.
++APPS.IMG is a small strictly bounded read-only prefetch volume.
++"""
++import argparse, struct, uuid, zlib
++from pathlib import Path
++ESP_GUID=uuid.UUID('52a4bc55-9c06-4ed8-901a-494e48455350')
++DISK_GUID=uuid.UUID('5ec05e10-93cc-41fd-b242-52444f424f54')
++EFI_TYPE=uuid.UUID('c12a7328-f81f-11d2-ba4b-00a0c93ec93b')
++SECTOR=512; START=2048; ESP_SECTORS=131072; DISK_SECTORS=START+ESP_SECTORS+2048
++LABEL32=b'INHBOOT    ';LABEL12=b'INHAPPS    '
++MARKER=b'INH DESK BOOT APPS V1\n'
++REQUIRED=('BITS.EXE','DECI.EXE','FILEPROB.EXE','GDITEST.EXE','MSGDEMO.EXE')
++def p32(b,i,x):struct.pack_into('<I',b,i,x)
++def p16(b,i,x):struct.pack_into('<H',b,i,x)
++def name83(name):
++ if name in ('.','..'):return name.encode().ljust(11,b' ')
++ parts=name.split('.')
++ if len(parts)>2 or not (1<=len(parts[0])<=8) or len(parts[-1])>8 or (len(parts)==2 and not 1<=len(parts[1])<=3):raise ValueError(name)
++ if not all(c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_' for c in ''.join(parts)):raise ValueError(name)
++ return parts[0].encode().ljust(8,b' ')+(parts[1].encode() if len(parts)==2 else b'').ljust(3,b' ')
++def item(name,attrs,first,size):
++ n=bytearray(32);n[:11]=name83(name);n[11]=attrs
++ for d in (16,18,24):p16(n,d,0x5821)
++ p16(n,20,first>>16);p16(n,26,first&65535);p32(n,28,size)
++ return n
++def volume_label(label):
++ n=bytearray(32);n[:11]=label;n[11]=8;return n
++class Fat:
++ def __init__(self,bits,sectors,hidden=0):
++  self.bits=bits; self.sectors=sectors; self.image=bytearray(sectors*512)
++  self.res=32 if bits==32 else 1;self.spc=1;self.nf=2;self.rootentries=0 if bits==32 else 64
++  self.rootsecs=(self.rootentries*32+511)//512;fat=1
++  while True:
++   data=self.res+2*fat+self.rootsecs;clusters=(sectors-data)
++   needed=((clusters+2)*bits+4095)//4096
++   if needed<=fat:break
++   fat=needed
++  if bits==32 and not 65525<=clusters<0xfffffff5:raise ValueError('FAT32 cluster count')
++  if bits==12 and not 1<=clusters<4085:raise ValueError('FAT12 cluster count')
++  self.fatsz=fat;self.data=data;self.clusters=clusters
++  self.fat=bytearray(fat*512);self.next=2;self.eoc=0xfffffff if bits==32 else 0xfff
++  self.set(0,0xffffff8 if bits==32 else 0xff8);self.set(1,self.eoc)
++  b=self.image;b[:3]=b'\xeb\x58\x90' if bits==32 else b'\xeb\x3c\x90';b[3:11]=b'INHDESK '
++  struct.pack_into('<HBHBHHBHHHII',b,11,512,1,self.res,2,self.rootentries,0 if bits==32 else sectors,0xf8,0 if bits==32 else fat,32,64,hidden,sectors if bits==32 else 0)
++  if bits==32:
++   p32(b,36,fat);p32(b,44,2);p16(b,48,1);p16(b,50,6)
++   b[64]=0x80;b[66]=0x29;p32(b,67,0x3444534b);b[71:82]=LABEL32;b[82:90]=b'FAT32   '
++  else:
++   b[36]=0x80;b[38]=0x29;p32(b,39,0x41505053);b[43:54]=LABEL12;b[54:62]=b'FAT12   '
++  b[510:512]=b'\x55\xaa'
++ def set(self,c,x):
++  if self.bits==32:p32(self.fat,4*c,x)
++  else:
++   at=c+c//2;v=struct.unpack_from('<H',self.fat,at)[0]
++   p16(self.fat,at,((v&15)|(x<<4)) if c&1 else ((v&0xf000)|x))
++ def allocate(self,count):
++  if count<1 or self.next+count>self.clusters+2:raise ValueError('volume full')
++  first=self.next;self.next+=count
++  for c in range(first,self.next):self.set(c,c+1 if c+1<self.next else self.eoc)
++  return first
++ def offset(self,c):return (self.data+c-2)*512
++ def write(self,c,blob):
++  at=self.offset(c);self.image[at:at+len(blob)]=blob
++ def file(self,name,blob):
++  if not blob:raise ValueError('empty fixture')
++  c=self.allocate((len(blob)+511)//512);self.write(c,blob);return item(name,0x21,c,len(blob))
++ def directory(self,c,items):
++  raw=b''.join(items)
++  if len(raw)>=512:raise ValueError('directory overflow')
++  self.write(c,raw)
++ def finish(self):
++  for i in range(2):
++   off=(self.res+i*self.fatsz)*512;self.image[off:off+len(self.fat)]=self.fat
++  if self.bits==32:
++   b=self.image;p32(b,512,0x41615252);p32(b,512+484,0x61417272)
++   p32(b,512+488,self.clusters-(self.next-2));p32(b,512+492,self.next)
++   p32(b,512+508,0xaa550000)
++   b[6*512:8*512]=b[:2*512]
++  return self.image
++def app_bundle(apps,mode):
++ if mode=='bad-fat': bad=True
++ else:bad=False
++ f=Fat(12,512);d=f.allocate(1)
++ root=[volume_label(LABEL12),item('APPS',16,d,0)]
++ if mode=='bad-marker':root.append(f.file('DISK.ID',b'UNRECOGNIZED\n'))
++ else:root.append(f.file('DISK.ID',MARKER))
++ files=[item('.',16,d,0),item('..',16,0,0)]
++ for n in sorted(apps):files.append(f.file(n,apps[n]))
++ f.directory(d,files);off=(f.res+2*f.fatsz)*512
++ f.image[off:off+len(root)*32]=b''.join(root)
++ result=f.finish()
++ if bad:result[510]=0
++ return result
++def build(efi,apps,mode):
++ f=Fat(32,ESP_SECTORS,START);root=f.allocate(1);efidir=f.allocate(1);bootdir=f.allocate(1)
++ assert root==2
++ entries=[volume_label(LABEL32),item('EFI',16,efidir,0)]
++ if mode!='missing':
++  data=app_bundle(apps,mode)
++  if mode=='truncated':data=data[:-512]
++  elif mode=='oversized':data=data+b'X'
++  entries.append(f.file('APPS.IMG',data))
++ f.directory(root,entries)
++ f.directory(efidir,[item('.',16,efidir,0),item('..',16,0,0),item('BOOT',16,bootdir,0)])
++ f.directory(bootdir,[item('.',16,bootdir,0),item('..',16,efidir,0),f.file('BOOTAA64.EFI',efi)])
++ im=bytearray(DISK_SECTORS*512);im[START*512:(START+ESP_SECTORS)*512]=f.finish()
++ # Protective MBR. Both GPT headers and entry tables are generated and validated.
++ mbr=memoryview(im)[:512];mbr[446:462]=struct.pack('<B3sB3sII',0,b'\0\x02\0',0xee,b'\xff\xff\xff',1,DISK_SECTORS-1);mbr[510:512]=b'\x55\xaa'
++ ent=bytearray(128*128);part_id=uuid.UUID('52a4bc55-9c06-4ed8-901a-494e48544f4f') if mode=='wrong-partition' else ESP_GUID
++ part=EFI_TYPE.bytes_le+part_id.bytes_le+struct.pack('<QQQ',START,START+ESP_SECTORS-1,0)+'inh Desk EFI'.encode('utf-16le')
++ ent[:len(part)]=part;crc=zlib.crc32(ent)
++ def header(cur,alt,elba):
++  h=bytearray(512);struct.pack_into('<8sIIIIQQQQ16sQIII',h,0,b'EFI PART',0x10000,92,0,0,cur,alt,34,DISK_SECTORS-34,DISK_GUID.bytes_le,elba,128,128,crc)
++  p32(h,16,zlib.crc32(h[:92]));return h
++ im[512:1024]=header(1,DISK_SECTORS-1,2);im[1024:1024+len(ent)]=ent
++ backup=DISK_SECTORS-33;im[backup*512:(backup+32)*512]=ent;im[-512:]=header(DISK_SECTORS-1,1,backup)
++ return im
++def main():
++ ap=argparse.ArgumentParser();ap.add_argument('--efi',required=True,type=Path);ap.add_argument('--out',required=True,type=Path)
++ ap.add_argument('--app',action='append',type=Path,required=True)
++ ap.add_argument('--fixture',choices=['missing','bad-fat','bad-marker','truncated','oversized','wrong-partition'],help='separate negative test image, never a release')
++ a=ap.parse_args();apps={p.name.upper():p.read_bytes() for p in a.app}
++ if sorted(apps)!=list(REQUIRED) or len(a.app)!=len(REQUIRED):raise SystemExit('exact original demo fixture set required')
++ efi=a.efi.read_bytes()
++ if not 64<len(efi)<=1024*1024 or efi[:2]!=b'MZ':raise SystemExit('invalid EFI size/header')
++ out=build(efi,apps,a.fixture)
++ # Exclusive creation only: refuses existing path, symlink or block device.
++ with a.out.open('xb') as f:f.write(out)
++ print(f'{len(out)} bytes GPT/EFI FAT32 ({a.fixture or "normal"}), written to new regular image {a.out.name}')
++if __name__=='__main__':main()
+--- /dev/null
++++ b/tests/qemu_disk.py
+@@ -0,0 +1,120 @@
++#!/usr/bin/env python3
++"""Cold boot a disposable GPT disk only, test real desktop and original apps."""
++import argparse,json,os,select,shutil,subprocess,tempfile,time,hashlib
++from pathlib import Path
++from PIL import Image,ImageChops
++ap=argparse.ArgumentParser()
++ap.add_argument('--gic-version',type=int,choices=[2,3],default=3)
++ap.add_argument('--disk',type=Path,default=Path('out-disk/inh-desk-arm64.raw'))
++ap.add_argument('--disk-format',choices=['raw','vmdk'],default='raw')
++ap.add_argument('--transport',choices=['virtio','sata'],default='virtio')
++ap.add_argument('--expected-failure',choices=['prefetch','mount'])
++ap.add_argument('--boot-timeout',type=int,default=120)
++ap.add_argument('--firmware',type=Path,default=Path(os.environ.get('AAVMF','/usr/share/AAVMF')))
++ap.add_argument('--out',type=Path,default=Path('evidence/desktop'))
++a=ap.parse_args();out=a.out.resolve();out.mkdir(parents=True,exist_ok=True)
++original=hashlib.sha256(a.disk.read_bytes()).hexdigest()
++def require(cond,why):
++ if not cond: raise RuntimeError(why)
++with tempfile.TemporaryDirectory(prefix='inh-m3-') as name, open(out/'qemu.log','w') as err:
++ t=Path(name);var=t/'vars.fd';shutil.copyfile(a.firmware/'AAVMF_VARS.fd',var)
++ cmd=[os.getenv('QEMU','qemu-system-aarch64'),'-machine',f'virt,accel=tcg,gic-version={a.gic_version},secure=off','-cpu','cortex-a72','-m','256','-nodefaults',
++   '-drive',f'if=pflash,unit=0,format=raw,readonly=on,file={a.firmware/"AAVMF_CODE.fd"}',
++   '-drive',f'if=pflash,unit=1,format=raw,file={var}',
++   '-drive',f'if=none,id=bootdisk,format={a.disk_format},file={a.disk.resolve()},snapshot=on',
++   '-device','ramfb','-device','qemu-xhci,id=ctl','-device','usb-kbd,id=hid,bus=ctl.0',
++   '-net','none','-display','none','-monitor','none','-serial',f'file:{out}/serial.log','-qmp','stdio']
++ if a.transport=='sata':cmd+=['-device','ich9-ahci,id=sata','-device','ide-hd,drive=bootdisk,bus=sata.0,bootindex=1']
++ else:cmd+=['-device','virtio-blk-pci,drive=bootdisk,bootindex=1']
++ if os.getenv('QEMU_DATA_DIR'):cmd[1:1]=['-L',os.environ['QEMU_DATA_DIR']]
++ p=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err,bufsize=0)
++ def recv():
++  require(select.select([p.stdout],[],[],12)[0],'QMP timeout')
++  line=p.stdout.readline();require(line,'QEMU exited');return json.loads(line)
++ def rpc(c,args=None):
++  p.stdin.write((json.dumps({'execute':c,'arguments':args or {}})+'\n').encode())
++  while True:
++   r=recv();require('error' not in r,r)
++   if 'return' in r:return r['return']
++ def serial():
++  f=out/'serial.log';return f.read_text(errors='replace') if f.exists() else ''
++ def wait(s,count=1,seconds=15):
++  end=time.monotonic()+seconds
++  while time.monotonic()<end:
++   log=serial()
++   if log.count(s)>=count:return log
++   require(p.poll() is None,'QEMU stopped')
++   if 'EFI Internal Shell' in log and 'No mapping found' in log:raise RuntimeError('Firmware has no boot disk mapping (kernel not entered)')
++   time.sleep(0.03)
++  raise RuntimeError(f'missing marker {s}: {serial()[-2000:]}')
++ def key(k,down):
++  rpc('input-send-event',{'events':[{'type':'key','data':{'down':down,'key':{'type':'qcode','data':k}}}]})
++ def press(k):
++  key(k,True);time.sleep(.12);key(k,False);time.sleep(.10)
++ def snap(file):
++  f=t/'screen.ppm';rpc('screendump',{'filename':str(f)})
++  with Image.open(f) as im:img=im.convert('RGB')
++  require(img.size==(800,600),'not canonical 800x600 GOP');img.save(out/file);return img
++ def pixel(im,x,y):return im.getpixel((80+x*2,60+y*2))
++ try:
++  require('QMP' in recv(),'greeting');rpc('qmp_capabilities')
++  if a.expected_failure:
++   mark='M4 BOOT DISK PREFETCH REFUSED BEFORE EBS' if a.expected_failure=='prefetch' else 'M3 DESKTOP ENDED WITH ERROR'
++   log=wait(mark,seconds=a.boot_timeout)
++   if a.expected_failure=='prefetch':require('M1 POST_EXIT_BOOT_SERVICES' not in log,'bad bundle exited boot services')
++   else:
++    require('M1 POST_EXIT_BOOT_SERVICES' in log,'did not exercise post-EBS mount')
++    require('M4 BOOT ESP APPS PREFETCH READONLY FAT12 MOUNT PASS' not in log,'bad bundle mounted')
++    require('M3 PERIODIC IRQ CLEANUP PASS' in log,'timer not disarmed')
++   require('M3 DESKTOP READY' not in log and 'M3 LAUNCH' not in log,'bad bundle caused guest work')
++   snap('refused.png');print('PASS bad/missing boot bundle rejected; no guest app')
++   stat=[i['stats'] for i in rpc('query-blockstats') if i.get('device')=='bootdisk']
++   require(len(stat)==1 and stat[0]['rd_operations']>0 and stat[0]['wr_operations']==0 and stat[0]['wr_bytes']==0,'disk not strictly observed read-only')
++   rpc('quit');p.wait(timeout=10)
++   require(hashlib.sha256(a.disk.read_bytes()).hexdigest()==original,'base disk changed')
++   print('PASS zero block writes; whole raw disk byte-for-byte unchanged')
++   exit(0)
++  log=wait('M3 DESKTOP READY BITS.EXE',seconds=a.boot_timeout)
++  for marker in ('M1 POST_EXIT_BOOT_SERVICES','M12 OWN TTBR0 PASS','M3 PERIODIC 20MS TIMER ARMED','M3 DESKTOP START AFTER OWN TTBR0','M4 BOOT DISK PREFETCH EXACT READ COMPLETE','M4 BOOT ESP APPS PREFETCH READONLY FAT12 MOUNT PASS AFTER OWN TTBR0','M23 NATIVE XHCI BOOT KEYBOARD READY','M3 SHELL SOURCE EXTERNAL'):
++   require(marker in log,marker)
++  wait('M3 DESKTOP IDLE IRQ DELTA=')
++  time.sleep(1.0);require('M3 LAUNCH' not in serial(),'automatic launch')
++  home=snap('01-home.png');require(pixel(home,18,64)==(24,58,133),'initial selection highlight')
++  press('ret');wait('M3 RETURN BITS.EXE resources released');wait('M3 DESKTOP READY BITS.EXE',2)
++  require('M3 EXIT BITS.EXE Exit 73' in serial(),'BITS exit');snap('02-bits.png')
++  press('down');wait('M3 SELECT DECI.EXE');selected=snap('03-highlight.png')
++  require(pixel(selected,18,90)==(24,58,133),'second highlight did not move')
++  press('ret');wait('M3 RETURN DECI.EXE resources released');require('M3 EXIT DECI.EXE Exit 74' in serial(),'DECI exit')
++  press('down');wait('M3 SELECT FILEPROB.EXE');press('ret');wait('M3 RETURN FILEPROB.EXE resources released')
++  require('M3 EXIT FILEPROB.EXE Exit 42' in serial() and 'M3 FILEPROB RAM LOG VERIFIED' in serial(),'FILEPROB result')
++  snap('04-file-return.png')
++  press('down');wait('M3 SELECT GDITEST.EXE');press('ret');wait('M3 RETURN GDITEST.EXE resources released')
++  require('M3 EXIT GDITEST.EXE Exit 37' in serial(),'GDITEST result');snap('05-gdi-return.png')
++  press('down');wait('M3 SELECT MSGDEMO.EXE');press('ret');wait('M3 MSGDEMO REAL PAINT PASS')
++  active=snap('06-guest-wait.png');require(pixel(active,176,112)==(51,34,17),'real guest-paint pixel missing')
++  wait('M3 WHILE GETMESSAGE BLOCKED IRQ DELTA=')
++  time.sleep(.5);require('M3 EXIT MSGDEMO' not in serial(),'guest exited without key')
++  key('shift',True);wait('M3 KEY ROUTED TO GUEST');require('M3 EXIT MSGDEMO' not in serial(),'shift produced exit or char')
++  press('a');key('shift',False);wait('M3 GUEST WM_CHAR HEX 41');wait('M3 RETURN MSGDEMO.EXE resources released')
++  wait('M3 DESKTOP READY MSGDEMO.EXE');snap('07-message-return.png')
++  press('ret');wait('M3 MSGDEMO REAL PAINT PASS',2);snap('08-reopened.png')
++  press('esc');log=wait('M3 RETURN MSGDEMO.EXE resources released',2)
++  wait('M3 DESKTOP READY MSGDEMO.EXE',2);snap('09-stopped-return.png')
++  require(log.count('M3 LAUNCH ')==6 and log.count('M3 EXIT MSGDEMO.EXE Exit 77')==1,'reopen/stop lifetime mismatch')
++  require('M3 ERROR' not in log and 'M3 DESKTOP INPUT ENDED' not in log,'unexpected failure')
++  press('f10');log=wait('M3 DESKTOP SHUTDOWN PASS');snap('10-shutdown.png')
++  require('M4 BOOT DISK SOURCE CLOSED (READONLY)' in log and 'M3 PERIODIC IRQ CLEANUP PASS' in log,'shutdown device cleanup')
++  stat=[i['stats'] for i in rpc('query-blockstats') if i.get('device')=='bootdisk']
++  require(len(stat)==1 and stat[0]['rd_operations']>0 and stat[0]['wr_operations']==0 and stat[0]['wr_bytes']==0,'disk reads and zero writes')
++  (out/'diskstats.json').write_text(json.dumps({k:stat[0][k] for k in ('rd_operations','rd_bytes','wr_operations','wr_bytes')},indent=2))
++  print(f'PASS cold GPT {a.transport} boot (no CD), EFI ESP prefetch: {stat[0]["rd_operations"]} guest read operations, zero writes')
++  print(f'PASS GICv{a.gic_version}: periodic timer during idle desktop and blocked guest; safe F10 shutdown')
++  print('PASS 5 original NE apps selected by real keys, 6 launches, 5 normal exits, reopen + Escape, 6 cleanup/returns')
++  print('PASS actual QMP keyboard -> xHCI -> selection/launch vs guest Win16 callbacks; checked GOP selection highlight and original WM_PAINT pixel')
++  rpc('quit');p.wait(timeout=10)
++  require(hashlib.sha256(a.disk.read_bytes()).hexdigest()==original,'base disk changed')
++  print('PASS whole virtual disk byte-for-byte unchanged after clean desktop shutdown')
++ finally:
++  if p.poll() is None:
++   try:p.terminate();p.wait(timeout=5)
++   except subprocess.TimeoutExpired:p.kill();p.wait()
+--- /dev/null
++++ b/tests/verify_bootdisk.py
+@@ -0,0 +1,97 @@
++#!/usr/bin/env python3
++"""Independent verifier for the exact release GPT disk (no generator import).
++Follow both GPTs, FAT32 directories, both FATs and every cluster of APPS.IMG and
++EFI/BOOT/BOOTAA64.EFI; follow the inner FAT12 volume and compare original apps.
++"""
++import argparse,hashlib,struct,uuid,zlib
++from pathlib import Path
++p=argparse.ArgumentParser()
++p.add_argument('disk',type=Path);p.add_argument('--efi',required=True,type=Path)
++p.add_argument('--app',type=Path,action='append',required=True)
++a=p.parse_args()
++def check(v,m):
++ if not v:raise SystemExit('FAIL: '+m)
++def u16(b,i):return struct.unpack_from('<H',b,i)[0]
++def u32(b,i):return struct.unpack_from('<I',b,i)[0]
++def u64(b,i):return struct.unpack_from('<Q',b,i)[0]
++raw=a.disk.read_bytes();check(len(raw)%512==0 and len(raw)==69206016,'virtual disk size');ns=len(raw)//512
++check(raw[510:512]==b'\x55\xaa' and raw[450]==0xee and u32(raw,454)==1 and u32(raw,458)==ns-1 and not any(raw[462:510]),'protective MBR')
++def gpt(lba,other,entries):
++ b=bytearray(raw[lba*512:(lba+1)*512])
++ check(b[:8]==b'EFI PART' and u32(b,8)==0x10000 and u32(b,12)==92,'GPT signature/size')
++ crc=u32(b,16);b[16:20]=bytes(4)
++ check(zlib.crc32(b[:92])==crc and u32(b,20)==0,'GPT header CRC')
++ check((u64(b,24),u64(b,32),u64(b,40),u64(b,48))==(lba,other,34,ns-34),'GPT header LBA fields')
++ check(uuid.UUID(bytes_le=bytes(b[56:72]))==uuid.UUID('5ec05e10-93cc-41fd-b242-52444f424f54'),'disk GUID')
++ check((u64(b,72),u32(b,80),u32(b,84))==(entries,128,128),'GPT entry location/count/size')
++ t=raw[entries*512:(entries+32)*512];check(zlib.crc32(t)==u32(b,88),'GPT partition array CRC')
++ return t
++primary=gpt(1,ns-1,2);backup=gpt(ns-1,1,ns-33)
++check(primary==backup and not any(primary[128:]),'same single-partition array in both GPTs')
++check(uuid.UUID(bytes_le=primary[:16])==uuid.UUID('c12a7328-f81f-11d2-ba4b-00a0c93ec93b'),'EFI partition type')
++check(uuid.UUID(bytes_le=primary[16:32])==uuid.UUID('52a4bc55-9c06-4ed8-901a-494e48455350'),'EFI partition unique identity')
++lo,hi=u64(primary,32),u64(primary,40);check((lo,hi)==(2048,133119) and hi<ns-33,'ESP range')
++print('PASS protective MBR, reciprocal GPT headers & array CRC; one exactly bounded EFI partition')
++class Reader:
++ def __init__(self,img,bits):
++  self.img=img;self.bits=bits
++  check(img[510:512]==b'\x55\xaa' and u16(img,11)==512 and img[13]==1 and img[16]==2,'FAT BPB')
++  sec=u16(img,19) or u32(img,32);check(sec*512==len(img),'exact FAT size')
++  res=u16(img,14);rootentries=u16(img,17);fatsz=u16(img,22) or u32(img,36)
++  a=res*512;b=a+fatsz*512;c=b+fatsz*512
++  fat=img[a:b];check(fat==img[b:c],'identical FAT mirrors')
++  self.fat=fat;self.data=c+((rootentries+15)//16)*512;self.count=(len(img)-self.data)//512
++  self.root=(img[c:self.data] if bits==12 else None);self.used=set()
++  check((0<self.count<4085) if bits==12 else self.count>=65525,'FAT cluster classification')
++  if bits==32:
++   check(rootentries==0 and u32(img,44)==2 and u16(img,48)==1 and u16(img,50)==6 and img[6*512:8*512]==img[:1024],'FAT32 root and boot/FSInfo backup')
++   self.root=self.chain(2)
++   check(u32(img,512)==0x41615252 and u32(img,512+484)==0x61417272 and u32(img,512+508)==0xaa550000,'FSInfo')
++ def entry(self,c):
++  if self.bits==32:return u32(self.fat,4*c)&0xfffffff
++  x=u16(self.fat,c+c//2);return x>>4 if c&1 else x&0xfff
++ def chain(self,c):
++  chunks=[];term=0xfffffff8 if False else (0xffffff8 if self.bits==32 else 0xff8)
++  while c<term:
++   check(2<=c<self.count+2 and c not in self.used,'invalid/cross-linked cluster');self.used.add(c)
++   a=self.data+(c-2)*512;chunks.append(self.img[a:a+512]);c=self.entry(c)
++  check(chunks,'empty allocated chain')
++  return b''.join(chunks)
++ def dir(self,data):
++  entries={}
++  for i in range(0,len(data),32):
++   e=data[i:i+32]
++   if not e[0]:break
++   check(e[0]!=229 and e[11]!=15,'unexpected deleted/LFN entry')
++   if e[11]&8:continue
++   name=e[:8].decode('ascii').rstrip();ext=e[8:11].decode('ascii').rstrip()
++   if name in ('.','..'):continue
++   name+=('.'+ext if ext else '')
++   check(name not in entries,'duplicate short name')
++   c=u16(e,26)|(u16(e,20)<<16);size=u32(e,28)
++   payload=self.chain(c)
++   if e[11]&16:
++    check(size==0,'directory size');entries[name]=self.dir(payload)
++   else:
++    check(0<size<=len(payload)<size+512,'file exact cluster allocation')
++    entries[name]=payload[:size]
++  return entries
++ def verify(self):
++  entries=self.dir(self.root)
++  for c in range(2,self.count+2):
++   check(bool(self.entry(c))==(c in self.used),'orphan allocation or free cluster in chain')
++  if self.bits==32:check(u32(self.img,512+488)==self.count-len(self.used),'FSInfo available allocation count')
++  return entries
++outer=Reader(raw[lo*512:(hi+1)*512],32).verify()
++check(set(outer)=={'APPs.IMG'.upper(),'EFI'} and set(outer['EFI'])=={'BOOT'} and set(outer['EFI']['BOOT'])=={'BOOTAA64.EFI'},'ESP paths')
++efi=outer['EFI']['BOOT']['BOOTAA64.EFI']
++check(efi==a.efi.read_bytes(),'exact fallback EFI byte identity')
++pe=u32(efi,60);check(efi[:2]==b'MZ' and efi[pe:pe+4]==b'PE\0\0' and u16(efi,pe+4)==0xaa64 and u16(efi,pe+24)==0x20b and u16(efi,pe+24+68)==10,'ARM64 EFI application')
++inner=Reader(outer['APPS.IMG'],12).verify()
++check(set(inner)=={'APPS','DISK.ID'} and inner['DISK.ID']==b'INH DESK BOOT APPS V1\n','prefetch manifest')
++expected={f.name.upper():f.read_bytes() for f in a.app}
++check(set(expected)=={'BITS.EXE','DECI.EXE','FILEPROB.EXE','GDITEST.EXE','MSGDEMO.EXE'} and inner['APPS']==expected,'original NE fixtures exact')
++for n,b in expected.items():check(b[:2]==b'MZ' and b[u32(b,60):u32(b,60)+2]==b'NE','NE signature '+n)
++print('PASS FAT32 fallback EFI, exact ARM64 bytes; full FAT allocations/mirrors/backup verified')
++print('PASS APPS.IMG FAT12 identity and all five original NE bytes; no orphan allocations')
++print('SHA256',hashlib.sha256(raw).hexdigest())
+--- /dev/null
++++ b/tests/test_output_refusal.py
+@@ -0,0 +1,18 @@
++#!/usr/bin/env python3
++"""Exercise the image builder's exclusive-create guard with harmless sentinels.
++Never creates or addresses a block device. Existing path and symlink contents
++must both remain byte-identical.
++"""
++import argparse,subprocess,tempfile,hashlib
++from pathlib import Path
++p=argparse.ArgumentParser();p.add_argument('--efi',required=True,type=Path);p.add_argument('--app',type=Path,action='append',required=True);a=p.parse_args()
++tool=Path(__file__).resolve().parents[1]/'tools'/'make_bootdisk.py'
++base=['python3',str(tool),'--efi',str(a.efi.resolve())]
++for n in a.app:base+=['--app',str(n.resolve())]
++with tempfile.TemporaryDirectory() as d:
++ d=Path(d);sentinel=d/'untouched';sentinel.write_bytes(b'UNCHANGED EXISTING DISK SENTINEL\x00')
++ h=hashlib.sha256(sentinel.read_bytes()).digest();alias=d/'existing-link';alias.symlink_to(sentinel)
++ for path in (sentinel,alias):
++  r=subprocess.run(base+['--out',str(path)],capture_output=True,timeout=10)
++  assert r.returncode!=0 and hashlib.sha256(sentinel.read_bytes()).digest()==h
++ print('PASS builder refuses existing regular file and symlink; neither target nor link altered')

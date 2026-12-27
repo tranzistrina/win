@@ -1,0 +1,8 @@
+Physical Mac test relayed by parent, distinct from QEMU UART.
+MacBook Air M5, Fusion new isolated ARM64 VM; sole SATA0:0 VMDK,
+no CD. VMDK SHA256 before and after identical:
+6fd16f1ab9d7310dd9c45e061fd15969a01aab901aeed34d31606387e7e3bbb3
+Program Manager appeared. All five apps manually selected and run:
+BITS73, DECI74, FILEPROB42, GDITEST37 visible AB, MSGDEMO77 Shift+A.
+F10 green safe-shutdown screen; vmrun stop and list 0, closed.
+UEFI prefetch read-only boot source; not native AHCI fixed-disk FS.

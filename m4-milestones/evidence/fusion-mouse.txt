@@ -1,0 +1,13 @@
+Actual Fusion tests performed by root agent; no Mac operations by USB worker.
+Earlier probe1/2 proved inactive mouse until actual config revealed two non-Boot interfaces.
+Earlier probe3 32f171b663239e7a6653ca5df2bcbd4df3e55a7f33c59c88cca925ad0eee41dd passed actual Fusion: both report descriptors parsed, absolute EP81 selected, 9 real reports, raw 00 00 7A 2A A9 62 00 00, cursor x0069/y00B8 before viewport transform. F10 pass.
+Normal v1 65e9abec... PARTIAL actual Fusion: visible mouse motion, but clicks in list/Open did not launch. Keyboard 5 Return, Shift+A exit77, F10 pass.
+Actual Probe4 exact 42ab345a0fd425e0f5613c59127590892584fd3fb7b617919402ce802f9c1d44 PASS:
+EP81 COUNT0D DOWN0000 UP0000; EP82 COUNT06 DOWN0003 UP0003, BTN00 RESULT00.
+After 3 physical clicks/drag absolute cursor x00DE/y00AF. Real relative EP82 is button source; snapshots zero after release. F10 green. No guessed offsets.
+Actual Fusion normal v2 exact 7377453924b7432371c216301df5828c938380ea7be8d3814daeac3144cd4e85:
+FULL shell mouse acceptance PASS as observed by root agent.
+Physical click on DECI row visibly highlighted selected row. Physical click Open launched DECI and it returned exit74.
+Physical click MSGDEMO row and Open launched original guest window; click inside guest did not crash, then actual Shift+A produced exit77.
+Physical click desktop Exit showed green "Desktop closed - safe to power off".
+Guest cursor visually coincided with host cursor, no offset. Actual shell click/launch/exit verified. Guest click is only visual/no-crash on this Mac run; no separate guest Win16 mouse callback trace available. QEMU real mouse/absolute tablet tests verified route to guest WM_MOUSE. No code or executable changes to the accepted v2 image after testing.

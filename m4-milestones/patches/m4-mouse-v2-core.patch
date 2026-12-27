@@ -1,0 +1,726 @@
+--- a/modules/input/hid.c
++++ b/modules/input/hid.c
+@@ -86,15 +86,18 @@
+     int d=b<128?(int)b:(int)b-256;
+     int64_t p=(int64_t)v+d;return p<0?0:p>lim?lim:(int32_t)p;
+ }
+-static enum hid_status mouse(hid_state*s,const uint8_t*p){
+-    int32_t x=move(s->x,p[1],s->xmax),y=move(s->y,p[2],s->ymax);
+-    uint8_t mask=p[0]&7;hid_event e[4];unsigned n=0;
++enum hid_status hid_pointer(hid_state*s,int32_t x,int32_t y,uint8_t buttons){
++ if(!s||x<0||y<0||x>s->xmax||y>s->ymax)return HID_BAD;
++    uint8_t mask=buttons&7;hid_event e[4];unsigned n=0;
+     if(x!=s->x || y!=s->y)e[n++]=(hid_event){.kind=HID_MOVE,.mods=s->mods,.x=x,.y=y};
+     for(unsigned i=0;i<3;++i)if((s->buttons^mask)&(1u<<i))
+         e[n++]=(hid_event){.kind=(mask&(1u<<i))?HID_BUTTON_DOWN:HID_BUTTON_UP,
+             .button=(uint8_t)(i+1),.mods=s->mods,.x=x,.y=y};
+     if(n>HID_QUEUE-s->count)return HID_FULL;
+     post(s,e,n);s->x=x;s->y=y;s->buttons=mask;return HID_OK;
++}
++static enum hid_status mouse(hid_state*s,const uint8_t*p){
++ return hid_pointer(s,move(s->x,p[1],s->xmax),move(s->y,p[2],s->ymax),p[0]);
+ }
+ enum hid_status hid_interrupt_in(hid_state*s,unsigned protocol,const uint8_t*p,size_t n){
+     if(!s || !p)return HID_BAD;
+--- a/modules/input/hid.h
++++ b/modules/input/hid.h
+@@ -31,6 +31,8 @@
+ enum hid_status hid_interrupt_in(hid_state *, unsigned protocol, const uint8_t *, size_t actual);
+ /* Release only the indicated device; never uses other device's stale motion. */
+ enum hid_status hid_disconnect(hid_state *, unsigned protocol);
++/* Atomically post clamped absolute pointer + three-button state. */
++enum hid_status hid_pointer(hid_state*,int32_t x,int32_t y,uint8_t buttons);
+ const hid_event *hid_peek(const hid_state *);
+ void hid_pop(hid_state *);
+ #endif
+--- /dev/null
++++ b/modules/input/hid_report.c
+@@ -0,0 +1,168 @@
++#include "hid_report.h"
++/* HID 1.11 short item grammar, Usage Tables Generic Desktop and Button pages.
++   All arrays and offsets bounded independently from the device descriptor. */
++#define MAX_BITS (8u*HR_MAX_REPORT)
++typedef struct{uint32_t page,size,count,id;int64_t min,max;bool min_set,max_set;} globals;
++typedef struct{uint32_t u[16],lo,hi;unsigned n;bool have_lo,have_hi;} locals;
++static uint32_t datum(const uint8_t*p,unsigned n){uint32_t x=0;for(unsigned i=0;i<n;++i)x|=(uint32_t)p[i]<<(8*i);return x;}
++static int64_t signval(uint32_t x,unsigned bits){
++ if(!bits)return 0;uint64_t mask=UINT64_C(1)<<bits;
++ return ((uint64_t)x&(mask>>1))?(int64_t)x-(int64_t)mask:x;
++}
++static uint32_t usage(uint32_t u,unsigned sz,uint32_t page){return sz==4?u:(page<<16)|u;}
++static uint32_t local_usage(const locals*l,unsigned i){
++ if(i<l->n)return l->u[i];
++ if(l->have_lo&&l->have_hi&&l->hi>=l->lo){
++  uint64_t k=(uint64_t)l->lo+(i-l->n);return k<=l->hi?(uint32_t)k:l->hi;
++ }
++ return l->n?l->u[l->n-1]:0;
++}
++static hr_id* slot(hr_mouse*p,unsigned id){
++ for(unsigned i=0;i<p->count;++i)if(p->ids[i].id==id)return &p->ids[i];
++ if(p->count==HR_IDS)return NULL;
++ hr_id*r=&p->ids[p->count++];*r=(hr_id){.id=(uint8_t)id};return r;
++}
++static enum hr_result setfield(hr_field*f,const globals*g,unsigned bit,bool rel){
++ if(f->width||!g->min_set||!g->max_set||!g->size||g->size>32||g->max<=g->min)return HR_UNSUPPORTED;
++ /* A signed field uses two's-complement; an unsigned field may have a 32-bit max. */
++ int64_t lo=g->min<0?-(INT64_C(1)<<(g->size-1)):0;
++ int64_t hi=g->min<0?(INT64_C(1)<<(g->size-1))-1:(INT64_C(1)<<g->size)-1;
++ if(g->min<lo||g->max>hi)return HR_BAD;
++ *f=(hr_field){(uint16_t)bit,(uint8_t)g->size,rel,g->min,g->max};return HR_OK;
++}
++enum hr_result hr_parse(hr_mouse*out,const uint8_t*p,size_t n,unsigned packet){
++ if(!out||!p||!n||n>1024||!packet||packet>HR_MAX_REPORT)return HR_BAD;
++ hr_mouse m={0};globals g={0},stack[4];locals l={0};bool mouse[12]={0};
++ unsigned gs=0,depth=0,applications=0;bool zero=false;
++ for(size_t i=0;i<n;){
++  unsigned h=p[i++],len=h&3;if(len==3)len=4;unsigned type=(h>>2)&3,tag=h>>4;
++  if(h==0xfe||type==3)return HR_UNSUPPORTED;
++  if(len>n-i)return HR_BAD;uint32_t a=datum(p+i,len);i+=len;
++  if(type==1){
++   switch(tag){
++    case 0:if(a>65535)return HR_LIMIT;g.page=a;break;
++    case 1:g.min=signval(a,len*8);g.min_set=true;g.max_set=false;break;
++    case 2:g.max=g.min<0?signval(a,len*8):(int64_t)a;g.max_set=true;break;
++    case 3:case 4:case 5:case 6:break; /* Physical min/max, unit exponent and unit irrelevant */
++    case 7:g.size=a;if(a>32)return HR_LIMIT;break;
++    case 8:if(!a||a>255||zero)return HR_BAD;g.id=a;m.numbered=true;break;
++    case 9:g.count=a;if(a>MAX_BITS)return HR_LIMIT;break;
++    case 10:if(gs==4)return HR_LIMIT;stack[gs++]=g;break;
++    case 11:if(!gs)return HR_BAD;g=stack[--gs];break;
++    default:return HR_UNSUPPORTED;
++   }
++  }else if(type==2){
++   if(tag==0){if(l.n==16)return HR_LIMIT;l.u[l.n++]=usage(a,len,g.page);}
++   else if(tag==1){l.have_lo=true;l.lo=usage(a,len,g.page);}
++   else if(tag==2){l.have_hi=true;l.hi=usage(a,len,g.page);}
++   else if(tag==10)return HR_UNSUPPORTED; /* delimiter sets not guessed */
++   /* String/designator items do not change report data positions. */
++  }else{
++   if(tag==10){
++    if(depth==12)return HR_LIMIT;
++    bool inherited=depth&&mouse[depth-1],found=a==1&&local_usage(&l,0)==0x00010002;
++    if(found&&++applications>1)return HR_UNSUPPORTED;
++    mouse[depth++]=inherited||found;
++   }else if(tag==12){if(!depth||len)return HR_BAD;--depth;}
++   else if(tag==8){
++    if(!depth||!g.size||!g.count||!len)return HR_BAD;
++    if(!g.id){if(m.numbered)return HR_BAD;zero=true;}
++    hr_id*r=slot(&m,g.id);if(!r)return HR_LIMIT;
++    unsigned span=g.count*g.size;if(span>MAX_BITS-r->bits)return HR_LIMIT;
++    if(mouse[depth-1]&&!(a&1)){
++     if(!(a&2)||(a&0x100))return HR_UNSUPPORTED; /* array/buffered-byte mouse data */
++     if(l.have_lo!=l.have_hi||(l.have_lo&&l.hi<l.lo))return HR_BAD;
++     for(unsigned j=0;j<g.count;++j){
++      uint32_t u=local_usage(&l,j);hr_field*f=NULL;bool rel=(a&4)!=0;
++      if(u==0x00010030)f=&r->x;
++      else if(u==0x00010031)f=&r->y;
++      else if(u>=0x00090001&&u<=0x00090003){
++       if(rel||g.size!=1||g.min!=0||g.max!=1)return HR_UNSUPPORTED;
++       f=&r->button[u-0x00090001];
++      }
++      if(f){enum hr_result e=setfield(f,&g,r->bits+j*g.size,rel);if(e!=HR_OK)return e;}
++     }
++    }
++    r->bits=(uint16_t)(r->bits+span);
++   }else if(tag!=9&&tag!=11)return HR_UNSUPPORTED; /* Output & Feature independent */
++   l=(locals){0};
++  }
++ }
++ if(depth||gs)return HR_BAD;if(!applications)return HR_NO_POINTER;
++ unsigned axes=0,buttons=0;
++ for(unsigned i=0;i<m.count;++i){
++  hr_id*r=&m.ids[i];if((unsigned)(r->bits+7)/8+(m.numbered?1u:0u)>packet)return HR_LIMIT;
++  if(r->x.width||r->y.width){
++   if(!r->x.width||!r->y.width||r->x.relative!=r->y.relative||++axes>1)return HR_UNSUPPORTED;
++  }
++  for(unsigned j=0;j<3;++j)if(r->button[j].width){
++   if(buttons&(1u<<j))return HR_UNSUPPORTED;buttons|=1u<<j;
++  }
++ }
++ if(!axes||!(buttons&1))return HR_NO_POINTER;
++ *out=m;return HR_OK;
++}
++static int64_t field(const hr_field*f,const uint8_t*p){
++ uint32_t x=0;for(unsigned i=0;i<f->width;++i){unsigned k=f->bit+i;x|=((uint32_t)((p[k/8]>>(k%8))&1u))<<i;}
++ return f->minimum<0?signval(x,f->width):(int64_t)x;
++}
++static int32_t axis(const hr_field*f,int64_t raw,int32_t previous,int32_t lim){
++ if(f->relative){int64_t n=(int64_t)previous+raw;return n<0?0:n>lim?lim:(int32_t)n;}
++ /* max 32-bit value times INT32_MAX < INT64_MAX, even signed full range */
++ int64_t n=(raw-f->minimum)*lim/(f->maximum-f->minimum);
++ return n<0?0:n>lim?lim:(int32_t)n;
++}
++enum hid_status hr_read(const hr_mouse*m,const hid_state*s,const uint8_t*p,size_t n,int32_t absmax_x,int32_t absmax_y,hr_update*out){
++ if(!m||!s||!p||!out||!n||n>HR_MAX_REPORT||absmax_x<0||absmax_y<0)return HID_BAD;unsigned id=0;
++ if(m->numbered){id=*p++;--n;}
++ const hr_id*r=NULL;for(unsigned i=0;i<m->count&&i<HR_IDS;++i)if(m->ids[i].id==id){r=&m->ids[i];break;}
++ if(!r||n!=(size_t)(r->bits+7)/8)return HID_BAD;
++ hr_update u={.x=s->x,.y=s->y};
++ if(r->x.width){int64_t a=field(&r->x,p),b=field(&r->y,p);
++   if(a<r->x.minimum||a>r->x.maximum||b<r->y.minimum||b>r->y.maximum)return HID_BAD;
++   u.motion=true;u.absolute=!r->x.relative;
++   u.x=axis(&r->x,a,s->x,u.absolute?absmax_x:s->xmax);
++   u.y=axis(&r->y,b,s->y,u.absolute?absmax_y:s->ymax);}
++ for(unsigned i=0;i<3;++i)if(r->button[i].width){
++   u.mask|=(uint8_t)(1u<<i);if(field(&r->button[i],p))u.buttons|=(uint8_t)(1u<<i);}
++ *out=u;return HID_OK;
++}
++enum hid_status hr_feed(const hr_mouse*m,hid_state*s,const uint8_t*p,size_t n){
++ if(!s)return HID_BAD;hr_update u;enum hid_status r=hr_read(m,s,p,n,s->xmax,s->ymax,&u);if(r!=HID_OK)return r;
++ return hid_pointer(s,u.x,u.y,(uint8_t)((s->buttons&~u.mask)|u.buttons));
++}
++unsigned hr_find_pipes(const uint8_t*p,size_t n,hr_pipe out[HR_PIPES]){
++ if(!p||!out||n<9||p[0]<9||p[1]!=2||!p[4]||!p[5])return false;
++ size_t end=p[2]|((size_t)p[3]<<8);if(end>n||end<p[0])return false;
++ unsigned matches=0;hr_pipe best[HR_PIPES]={0},candidate={0};bool eligible=false,selected=false;
++ for(size_t i=p[0];i<end;){
++  if(end-i<2)return false;size_t l=p[i];if(l<2||l>end-i)return false;
++  unsigned t=p[i+1];
++  if(t==4){
++   if(l<9)return false;eligible=p[i+3]==0&&p[i+4]&&p[i+5]==3&&
++     ((p[i+6]==0&&p[i+7]==0)||(p[i+6]==1&&p[i+7]==2));
++   candidate=(hr_pipe){.config=p[5],.iface=p[i+2],.subclass=p[i+6],.proto=p[i+7]};selected=false;
++  }else if(t==0x21&&eligible){
++   if(l<9||l<6u+3u*p[i+5])return false;
++   for(unsigned j=0;j<p[i+5];++j)if(p[i+6+3*j]==0x22){
++    if(candidate.report_length)return false;candidate.report_length=(uint16_t)(p[i+7+3*j]|((unsigned)p[i+8+3*j]<<8));
++   }
++  }else if(t==5){
++   if(l<7)return false;
++   unsigned adr=p[i+2],size=p[i+4]|((unsigned)p[i+5]<<8);
++   if(eligible&&candidate.report_length&&candidate.report_length<=1024&&(adr&0xf0)==0x80&&(adr&15)&&
++      (p[i+3]&3)==3&&p[i+6]&&size&&size<=64){
++    if(selected||matches==HR_PIPES)return 0;selected=true;
++    candidate.address=(uint8_t)adr;candidate.interval=p[i+6];candidate.max_packet=(uint16_t)size;
++    for(unsigned j=0;j<matches;++j)if(best[j].iface==candidate.iface||best[j].address==candidate.address)return 0;
++    best[matches++]=candidate;
++   }
++  }else if(t==2)return false;
++  i+=l;
++ }
++ if(!matches)return 0;for(unsigned i=0;i<matches;++i)out[i]=best[i];return matches;
++}
++
++bool hr_find_pipe(const uint8_t*p,size_t n,hr_pipe*out){
++ if(!out)return false;hr_pipe pipes[HR_PIPES];if(hr_find_pipes(p,n,pipes)!=1)return false;*out=pipes[0];return true;
++}
+--- /dev/null
++++ b/modules/input/hid_report.h
+@@ -0,0 +1,34 @@
++#ifndef INH_HID_REPORT_H
++#define INH_HID_REPORT_H
++#include "hid.h"
++#define HR_IDS 8u
++#define HR_MAX_REPORT 64u
++typedef struct{
++ uint16_t bit;uint8_t width;bool relative;
++ int64_t minimum,maximum;
++} hr_field;
++typedef struct{
++ uint8_t id;uint16_t bits;
++ hr_field x,y,button[3];
++} hr_id;
++typedef struct{
++ bool numbered;unsigned count;hr_id ids[HR_IDS];
++} hr_mouse;
++enum hr_result { HR_OK, HR_BAD, HR_UNSUPPORTED, HR_LIMIT, HR_NO_POINTER };
++/* Parse only Generic Desktop Mouse applications. Offset/size accounting includes
++   all Input items; report ID byte excluded from offsets. Long items unsupported.
++   Failure never publishes a partially interpreted descriptor. */
++enum hr_result hr_parse(hr_mouse *,const uint8_t*,size_t len,unsigned max_packet);
++/* Decode to logical desktop coordinates, independent of raw HID scale/sign.
++   A malformed report must leave queue/state unchanged; retry HID_FULL exactly. */
++typedef struct {int32_t x,y;uint8_t mask,buttons;bool motion,absolute;} hr_update;
++/* Decode a report without modifying state; absolute coordinates scale to
++   the supplied full-surface maxima, relative ones to logical cursor bounds. */
++enum hid_status hr_read(const hr_mouse*,const hid_state*,const uint8_t*,size_t,int32_t absmax_x,int32_t absmax_y,hr_update*);
++enum hid_status hr_feed(const hr_mouse*,hid_state*,const uint8_t*,size_t len);
++typedef struct {uint8_t config,iface,address,interval,subclass,proto;uint16_t max_packet,report_length;} hr_pipe;
++/* Up to two distinct HID report interfaces/interrupt IN endpoints. */
++#define HR_PIPES 2u
++unsigned hr_find_pipes(const uint8_t*,size_t,hr_pipe out[HR_PIPES]);
++bool hr_find_pipe(const uint8_t*,size_t n,hr_pipe*);
++#endif
+--- a/modules/input/xh_multi.c
++++ b/modules/input/xh_multi.c
+@@ -80,8 +80,15 @@
+  c[4]=type==4?8:((uint32_t)max|((uint32_t)max<<16)); /* Avg TRB, ESIT payload */
+ }
+ static void arm(xm_host*h,xm_device*d){
+- d->wait_ptr=push(h,d->mem->intr,&d->epi,dma(h,d->mem->report),d->pipe.max_packet,TR(1)|IOC|(1u<<2));
++ xm_trb*r=d->selected_candidate?d->mem->intr_alt:d->mem->intr;
++ d->wait_ptr=push(h,r,&d->epi,dma(h,d->mem->report),d->pipe.max_packet,TR(1)|IOC|(1u<<2));
+  d->pending=true;wr(h,h->db+4*d->slot,d->ep_id);
++}
++static void arm_candidate(xm_host*h,xm_device*d,unsigned i){
++ xm_mouse_candidate*c=&d->candidates[i];xm_trb*r=i?d->mem->intr_alt:d->mem->intr;
++ volatile uint8_t*b=i?d->mem->report_alt:d->mem->report;
++ c->wait_ptr=push(h,r,&c->ring,dma(h,b),c->pipe.max_packet,TR(1)|IOC|(1u<<2));
++ c->pending=true;wr(h,h->db+4*d->slot,(c->pipe.address&15)*2+1);
+ }
+ static xm_result descriptors(xm_host*h,xm_device*d){
+  xm_result r;volatile uint8_t*b=d->mem->ctrl;
+@@ -125,29 +132,111 @@
+ static xm_result configure_device(xm_host*h,xm_device*d){
+  unsigned slot=d->slot;xm_result r;unsigned want=d->wanted;
+  if(!want){tr(h,"skip-virtual-hub",d->port);return cmd(h,10,0,slot,NULL);}
+- h->stage=8;if((r=ctrl(h,d,0x80,6,0x0200,0,9))!=XM_OK)return r;
++ h->stage=8;if(want==2)d->mouse_stage=1;
++ if((r=ctrl(h,d,0x80,6,0x0200,0,9))!=XM_OK){if(want==2)d->mouse_result=r;return r;}
+  volatile uint8_t*b=d->mem->ctrl;uint16_t size=(uint16_t)(b[2]|((unsigned)b[3]<<8));
+  if(b[0]!=9||b[1]!=2||size<9||size>sizeof d->mem->ctrl)return XM_PROTOCOL;
+- if((r=ctrl(h,d,0x80,6,0x0200,0,size))!=XM_OK)return r;
+- uint8_t cfg[sizeof d->mem->ctrl];for(unsigned i=0;i<size;++i)cfg[i]=b[i];
+- if(!hid_find_pipe(cfg,size,want,&d->pipe)){
+-  /* Fusion's builtin absolute mouse may expose only report protocol. Do not guess its ABI.
+-     Disable its slot; keep the verified boot keyboard. */
+-  if(h->fusion&&want==2){tr(h,"skip-nonboot-mouse",d->port);return cmd(h,10,0,slot,NULL);}
++ if(want==2){d->config_length=size;d->mouse_stage=2;}
++ if((r=ctrl(h,d,0x80,6,0x0200,0,size))!=XM_OK){if(want==2)d->mouse_result=r;return r;}
++ uint8_t cfg[sizeof d->mem->ctrl];for(unsigned i=0;i<size;++i){
++  cfg[i]=b[i];if(want==2&&i<sizeof d->config_sample)d->config_sample[i]=cfg[i];}
++ if(want==2){
++  d->mouse_stage=3;tr(h,"MOUSE CONFIG LENGTH",size);
++  for(unsigned i=0;i<size&&i<64;i+=4){uint32_t v=0;
++   for(unsigned j=0;j<4&&i+j<size;++j)v|=(uint32_t)cfg[i+j]<<(8*j);
++   tr(h,"MOUSE CONFIG DWORD LE",v);}
++ }
++ /* A confirmed virtual mouse may expose two HID interfaces (VMware).
++    Configure distinct endpoint contexts with distinct rings. Fetch both report
++    descriptors; only a successfully parsed XY/button interface supplies input.
++    Prefer absolute coordinates if both are valid; never merge duplicates. */
++ hr_pipe reports[HR_PIPES]={0};
++ bool boot=hid_find_pipe(cfg,size,want,&d->pipe);
++ unsigned nr=want==2?hr_find_pipes(cfg,size,reports):0;
++ bool use_report=nr&&(h->fusion||!boot);
++ if(want==2){
++  d->config_flags=(uint8_t)((boot?1u:0)|(nr?2u:0)|(use_report?4u:0));
++  d->mouse_stage=4;tr(h,"MOUSE CONFIG LOOKUP FLAGS",d->config_flags);
++  tr(h,"MOUSE REPORT CANDIDATES",nr);
++ }
++ if(use_report){
++  d->candidate_count=nr;
++  for(unsigned j=0;j<nr;++j){d->candidates[j].pipe=reports[j];d->candidates[j].parse=0xffu;d->candidates[j].ring.cycle=1;}
++  hr_pipe*q=&reports[0];
++  d->pipe=(hid_pipe){q->config,q->iface,2,q->address,q->interval,q->max_packet};
++ }else if(!boot){
++  if(want==2){tr(h,"skip-unrecognized-mouse-interface",d->port);return cmd(h,10,0,slot,NULL);}
+   return XM_UNSUPPORTED;
+  }
+- unsigned interval=d->pipe.interval;
+- if(d->speed==3){if(interval>16)return XM_UNSUPPORTED;interval--;}
+- else {unsigned n=3;while(interval>1){++n;interval>>=1;}interval=n;}
+- if(d->speed==2 && d->pipe.max_packet>8)return XM_PROTOCOL;
+- d->ep_id=(d->pipe.address&15)*2+1;
+- zb(h->dma->in_ctx,sizeof h->dma->in_ctx);ictx(h,d,0)[1]=1u|(1u<<d->ep_id);
+- slotcopy(h,d);ictx(h,d,1)[0]=(ictx(h,d,1)[0]&~(31u<<27))|(d->ep_id<<27);
+- ep(h,ictx(h,d,1+d->ep_id),7,d->pipe.max_packet,interval,d->mem->intr);
+- h->stage=9;if((r=cmd(h,12,dma(h,h->dma->in_ctx),slot,NULL))!=XM_OK)return r;
+- h->stage=10;if((r=ctrl(h,d,0,9,d->pipe.config,0,0))!=XM_OK)return r;
+- h->stage=11;if((r=ctrl(h,d,0x21,0x0b,0,d->pipe.iface,0))!=XM_OK)return r;
+- h->stage=12;d->active=true;return XM_OK;
++ /* All configured interrupt endpoints are bounded; only the chosen one is
++    armed once descriptor parsing has completed. */
++ uint32_t add_flags=1;unsigned max_dci=0;
++ zb(h->dma->in_ctx,sizeof h->dma->in_ctx);slotcopy(h,d);
++ for(unsigned j=0;j<(use_report?nr:1u);++j){
++  unsigned adr=use_report?reports[j].address:d->pipe.address;
++  unsigned max=use_report?reports[j].max_packet:d->pipe.max_packet;
++  unsigned interval=use_report?reports[j].interval:d->pipe.interval;
++  if(d->speed==3){if(interval>16)return XM_UNSUPPORTED;interval--;}
++  else {unsigned n=3;while(interval>1){++n;interval>>=1;}interval=n;}
++  if(d->speed==2&&max>8)return XM_PROTOCOL;
++  unsigned dci=(adr&15)*2+1;add_flags|=1u<<dci;if(dci>max_dci)max_dci=dci;
++  ep(h,ictx(h,d,1+dci),7,max,interval,j?d->mem->intr_alt:d->mem->intr);
++ }
++ d->ep_id=(d->pipe.address&15)*2+1;ictx(h,d,0)[1]=add_flags;
++ ictx(h,d,1)[0]=(ictx(h,d,1)[0]&~(31u<<27))|(max_dci<<27);
++ if(want==2)d->mouse_stage=5;h->stage=9;if((r=cmd(h,12,dma(h,h->dma->in_ctx),slot,NULL))!=XM_OK)return r;
++ if(want==2)d->mouse_stage=6;h->stage=10;if((r=ctrl(h,d,0,9,d->pipe.config,0,0))!=XM_OK)return r;
++ if(want==2)d->mouse_stage=7;h->stage=11;
++ if(use_report){
++  int chosen=-1;unsigned best=0;
++  for(unsigned j=0;j<nr;++j){
++   xm_mouse_candidate*c=&d->candidates[j];hr_pipe*q=&c->pipe;
++   tr(h,"MOUSE DESC iface/len",((uint32_t)q->iface<<16)|q->report_length);
++   zb(d->mem->ctrl,sizeof d->mem->ctrl);
++   r=ctrl(h,d,0x81,6,0x2200,q->iface,q->report_length);
++   if(r!=XM_OK){tr(h,"MOUSE GET_REPORT_DESC FAIL",r);c->parse=0x100u+r;d->desc_parse=c->parse;
++     /* Control endpoint could be halted. Never guess recovery or continue
++        sending transfers on it: safely stop this device only. */
++     return cmd(h,10,0,slot,NULL);}
++   uint8_t desc[1024];for(unsigned i=0;i<q->report_length;++i){
++    desc[i]=d->mem->ctrl[i];if(i<sizeof c->raw)c->raw[i]=desc[i];}
++   c->parse=hr_parse(&c->layout,desc,q->report_length,q->max_packet);
++   tr(h,"MOUSE REPORT PARSE",((uint32_t)q->iface<<16)|c->parse);
++   for(unsigned i=0;i<q->report_length&&i<64;i+=4){uint32_t v=0;
++    for(unsigned k=0;k<4&&i+k<q->report_length;++k)v|=(uint32_t)desc[i+k]<<(8*k);
++    tr(h,"MOUSE DESC DWORD LE",v);}
++   if(c->parse==HR_OK){
++    unsigned score=1;for(unsigned k=0;k<c->layout.count;++k)if(c->layout.ids[k].x.width&&!c->layout.ids[k].x.relative)score=2;
++    if(chosen<0||score>best){chosen=(int)j;best=score;}
++   }
++  }
++  /* Preserve all candidates for diagnostics, even if none parsed. */
++  unsigned pick=chosen>=0?(unsigned)chosen:0;
++  xm_mouse_candidate*c=&d->candidates[pick];hr_pipe*q=&c->pipe;
++  d->selected_candidate=pick;d->desc_length=q->report_length;d->desc_parse=c->parse;
++  for(unsigned i=0;i<sizeof d->desc_sample;++i)d->desc_sample[i]=c->raw[i];
++  d->pipe=(hid_pipe){q->config,q->iface,2,q->address,q->interval,q->max_packet};
++  d->ep_id=(q->address&15)*2+1;
++  if(chosen<0){
++    /* Optional bounded fallback, only when this one interface explicitly
++       declares subclass=Boot/protocol=Mouse. */
++    if(nr==1&&q->subclass==1&&q->proto==2&&q->max_packet>=3){
++       tr(h,"MOUSE fallback descriptor unsupported",d->desc_parse);
++       if((r=ctrl(h,d,0x21,0x0b,0,d->pipe.iface,0))!=XM_OK)return cmd(h,10,0,slot,NULL);
++    }else return cmd(h,10,0,slot,NULL);
++  }else{
++    for(unsigned j=0;j<nr;++j){xm_mouse_candidate*z=&d->candidates[j];hr_pipe*f=&z->pipe;
++       if(z->parse==HR_OK&&f->subclass==1&&f->proto==2&&(r=ctrl(h,d,0x21,0x0b,1,f->iface,0))!=XM_OK)return cmd(h,10,0,slot,NULL);}
++    d->layout=c->layout;d->report_mouse=true;
++    tr(h,"MOUSE CHOSEN IFACE",q->iface);
++    for(unsigned i=0;i<d->layout.count;++i)if(d->layout.ids[i].x.width){
++      hr_id*z=&d->layout.ids[i];tr(h,"MOUSE ABS/REL AND REPORT ID",(z->x.relative?0x100u:0)|z->id);
++      tr(h,"MOUSE X BITS",(z->x.bit<<8)|z->x.width);
++      tr(h,"MOUSE Y BITS",(z->y.bit<<8)|z->y.width);
++    }
++  }
++ }else if((r=ctrl(h,d,0x21,0x0b,0,d->pipe.iface,0))!=XM_OK)return r;
++ if(want==2)d->mouse_stage=8;h->stage=12;d->active=true;return XM_OK;
+ }
+ static uint64_t ports_mask(xm_host *h,unsigned n){
+  uint64_t mask=0;for(unsigned i=0;i<n;++i)if(rd(h,h->op+0x400+16*i)&1)mask|=UINT64_C(1)<<i;return mask;
+@@ -230,7 +319,11 @@
+  if(ports_mask(h,ports)!=connected)return XM_DISCONNECTED;
+  if(fusion&&h->fusion_seen!=15)return XM_PROTOCOL;
+  for(unsigned i=0;i<count;++i)if((r=configure_device(h,&h->dev[i]))!=XM_OK)return r;
+- fence(h);for(unsigned i=0;i<count;++i)if(h->dev[i].active)arm(h,&h->dev[i]);
++ fence(h);for(unsigned i=0;i<count;++i)if(h->dev[i].active){
++  xm_device*x=&h->dev[i];if(x->report_mouse){
++   for(unsigned j=0;j<x->candidate_count;++j)if(x->candidates[j].parse==HR_OK)arm_candidate(h,x,j);
++  }else arm(h,x);
++ }
+  h->ready=true;return XM_OK;
+ }
+ xm_result xm_start(xm_host*h,const xm_bus*b,xm_dma*d,uint64_t pa,uint64_t mask,const xm_target*t,unsigned count){
+@@ -239,6 +332,35 @@
+ xm_result xm_start_fusion(xm_host*h,const xm_bus*b,xm_dma*d,uint64_t pa){
+  static const xm_target ports[4]={{5,0,0,0},{6,0,0,0},{7,0,0,0},{8,0,0,0}};
+  return start(h,b,d,pa,UINT64_C(0xf0),ports,4,true);
++}
++bool xm_viewport(xm_host*h,unsigned fw,unsigned fh,unsigned left,unsigned top,unsigned zoom,unsigned lw,unsigned lh){
++ if(!h||!fw||!fh||fw>32767||fh>32767||!lw||!lh||!zoom||zoom>3||
++    left>=fw||top>=fh||lw>(fw-left)/zoom||lh>(fh-top)/zoom)return false;
++ h->full_w=fw;h->full_h=fh;h->left=left;h->top=top;h->zoom=zoom;return true;
++}
++static void inc(uint32_t*v){if(*v!=UINT32_MAX)++*v;}
++static int32_t viewport_axis(int32_t v,unsigned left,unsigned zoom,int32_t limit){
++ if(v<(int32_t)left)return 0;unsigned n=((unsigned)v-left)/zoom;return n>(unsigned)limit?limit:(int32_t)n;
++}
++static enum hid_status merge_report(xm_host*h,xm_device*d,unsigned j,hid_state*s){
++ xm_mouse_candidate*c=&d->candidates[j];hr_update u;enum hid_status r=hr_read(&c->layout,s,h->saved,h->actual,
++  h->zoom?(int32_t)(h->full_w-1):s->xmax,h->zoom?(int32_t)(h->full_h-1):s->ymax,&u);
++ if(r!=HID_OK)return r;
++ uint8_t next=(uint8_t)((c->buttons&~u.mask)|u.buttons),combined=next;
++ for(unsigned i=0;i<d->candidate_count;++i)if(i!=j&&d->candidates[i].parse==HR_OK)combined|=d->candidates[i].buttons;
++ /* Motion from just the selected absolute (or, if only relative, selected
++    relative) descriptor. Buttons are snapshots of each valid endpoint and ORed
++    to prevent duplicate downs or premature release. */
++ int32_t x=s->x,y=s->y;if(j==d->selected_candidate&&u.motion){
++  x=u.x;y=u.y;
++  if(u.absolute&&h->zoom){x=viewport_axis(x,h->left,h->zoom,s->xmax);y=viewport_axis(y,h->top,h->zoom,s->ymax);}
++ }
++ r=hid_pointer(s,x,y,combined);
++ if(r==HID_OK){
++  if((next&1)&&!(c->buttons&1))inc(&c->down);
++  if(!(next&1)&&(c->buttons&1))inc(&c->up);
++  c->buttons=next;
++ }return r;
+ }
+ xm_result xm_poll(xm_host*h,hid_state*s){
+  if(!h||!s||!h->ready)return XM_BAD_ARG;
+@@ -252,20 +374,36 @@
+   if(etype(&e)!=32 || (e.c&(1u<<2))){h->ready=false;return XM_PROTOCOL;}
+   unsigned i;for(i=0;i<h->ndev;++i)if(h->dev[i].active&&h->dev[i].slot==(e.c>>24))break;
+   if(i==h->ndev){h->ready=false;return XM_PROTOCOL;}
+-  xm_device*d=&h->dev[i];
+-  if(!d->pending||e.p!=d->wait_ptr||((e.c>>16)&31)!=d->ep_id){h->ready=false;return XM_PROTOCOL;}
+-  d->pending=false;h->last_cc=(uint8_t)(e.s>>24);uint32_t resid=e.s&0xffffff;
+-  if((h->last_cc!=1&&h->last_cc!=13)||resid>d->pipe.max_packet){h->ready=false;return XM_HARDWARE;}
+-  h->actual=d->pipe.max_packet-resid;for(unsigned j=0;j<h->actual;++j)h->saved[j]=d->mem->report[j];h->held=i+1;
+- }
+- xm_device*d=&h->dev[h->held-1];enum hid_status r=hid_interrupt_in(s,d->pipe.proto,h->saved,h->actual);
++  xm_device*d=&h->dev[i];unsigned endpoint=(e.c>>16)&31,max=d->pipe.max_packet;volatile uint8_t*buffer=d->mem->report;
++  xm_mouse_candidate*c=NULL;unsigned j=0;
++  if(d->report_mouse){
++   for(j=0;j<d->candidate_count;++j)if(d->candidates[j].parse==HR_OK&&endpoint==(unsigned)(d->candidates[j].pipe.address&15)*2+1)break;
++   if(j==d->candidate_count){h->ready=false;return XM_PROTOCOL;}c=&d->candidates[j];
++   if(!c->pending||e.p!=c->wait_ptr){h->ready=false;return XM_PROTOCOL;}
++   c->pending=false;max=c->pipe.max_packet;buffer=j?d->mem->report_alt:d->mem->report;
++  }else{if(!d->pending||e.p!=d->wait_ptr||endpoint!=d->ep_id){h->ready=false;return XM_PROTOCOL;}d->pending=false;}
++  h->last_cc=(uint8_t)(e.s>>24);uint32_t resid=e.s&0xffffff;
++  if((h->last_cc!=1&&h->last_cc!=13)||resid>max){h->ready=false;return XM_HARDWARE;}
++  h->actual=max-resid;for(unsigned k=0;k<h->actual;++k)h->saved[k]=buffer[k];
++  h->held=i+1;h->held_path=c?j+1:0;
++  if(d->pipe.proto==2){inc(&d->mouse_reports);d->mouse_length=(uint8_t)h->actual;
++   for(unsigned k=0;k<h->actual;++k)d->mouse_raw[k]=h->saved[k];}
++  if(c){inc(&c->reports);c->length=(uint8_t)h->actual;for(unsigned k=0;k<h->actual;++k)c->packet[k]=h->saved[k];}
++ }
++ xm_device*d=&h->dev[h->held-1];enum hid_status r;
++ if(h->held_path){
++  unsigned j=h->held_path-1;r=merge_report(h,d,j,s);d->candidates[j].result=r;
++ }else r=hid_interrupt_in(s,d->pipe.proto,h->saved,h->actual);
++ if(d->pipe.proto==2)d->mouse_result=r;
+  if(r==HID_FULL)return XM_BACKPRESSURE;
+- h->held=0;arm(h,d);return r==HID_OK?XM_OK:XM_BAD_PACKET;
++ unsigned path=h->held_path;h->held=h->held_path=0;
++ if(path)arm_candidate(h,d,path-1);else arm(h,d);
++ return r==HID_OK?XM_OK:XM_BAD_PACKET;
+ }
+ xm_result xm_stop(xm_host*h){
+  if(!h||!h->bus.read32)return XM_BAD_ARG;
+  if(!h->started)return XM_OK;
+  h->ready=false;wr(h,h->op,rd(h,h->op)&~1u);xm_result r=waitbit(h,h->op+4,1,1);
+- if(r==XM_OK){h->started=false;h->held=0;for(unsigned i=0;i<h->ndev;++i)h->dev[i].pending=false;}
++ if(r==XM_OK){h->started=false;h->held=0;for(unsigned i=0;i<h->ndev;++i){xm_device*d=&h->dev[i];d->pending=false;for(unsigned j=0;j<d->candidate_count;++j)d->candidates[j].pending=false;}}
+  return r;
+ }
+--- a/modules/input/xh_multi.h
++++ b/modules/input/xh_multi.h
+@@ -1,6 +1,7 @@
+ #ifndef INH_XH_MULTI_H
+ #define INH_XH_MULTI_H
+ #include "usb_boot.h"
++#include "hid_report.h"
+ /* Dedicated, DMA-coherent virtual xHCI. Caller verifies exact controller ID,
+    isolated device set and port mask before ownership. No USB disks or hub.
+    Up to 2 direct boot HID devices on distinct root ports. */
+@@ -8,10 +9,10 @@
+ #define XM_DEVICES 4u
+ typedef struct {volatile uint32_t d[4];} xm_trb;
+ typedef struct{
+- _Alignas(512) xm_trb ep0[XM_RING],intr[XM_RING];
++ _Alignas(512) xm_trb ep0[XM_RING],intr[XM_RING],intr_alt[XM_RING];
+  _Alignas(4096) volatile uint32_t out_ctx[32*16];
+  _Alignas(1024) volatile uint8_t ctrl[1024];
+- _Alignas(64) volatile uint8_t report[64];
++ _Alignas(64) volatile uint8_t report[64],report_alt[64];
+ } xm_slot_dma;
+ typedef struct{
+  _Alignas(4096) volatile uint64_t dcbaa[256];
+@@ -33,13 +34,22 @@
+ typedef struct {unsigned pos,cycle;} xm_ring;
+ typedef struct {uint8_t port,proto;uint16_t vid,pid;} xm_target;
+ typedef struct {
++ hr_pipe pipe;hr_mouse layout;uint32_t parse;uint8_t raw[128];
++ xm_ring ring;uint64_t wait_ptr;bool pending;
++ uint32_t reports,result,down,up;uint8_t buttons,length,packet[64];
++} xm_mouse_candidate;
++typedef struct {
+  xm_slot_dma *mem;unsigned slot,ep_id,speed,port;
+  xm_ring zero,epi;hid_pipe pipe;uint64_t wait_ptr;
+- bool pending,active;unsigned wanted;uint16_t vid,pid;
++ bool pending,active,report_mouse;
++ hr_mouse layout;unsigned candidate_count,selected_candidate;xm_mouse_candidate candidates[HR_PIPES];uint32_t desc_length,desc_parse,mouse_reports,mouse_result;
++ uint8_t desc_sample[128],mouse_raw[64],mouse_length;
++ uint16_t config_length;uint8_t config_flags,mouse_stage,config_sample[256];unsigned wanted;uint16_t vid,pid;
+ } xm_device;
+ typedef struct{
+  xm_bus bus;xm_dma*dma;uint64_t pa;uint32_t op,db,ir;
+- unsigned er,ec,ctxwords,ndev,held;
++ unsigned er,ec,ctxwords,ndev,held,held_path;
++ unsigned full_w,full_h,left,top,zoom;
+  uint64_t connected;
+  xm_ring c;xm_device dev[XM_DEVICES];
+  uint8_t last_cc,stage,saved[64];size_t actual;
+@@ -52,6 +62,8 @@
+ xm_result xm_start(xm_host*,const xm_bus*,xm_dma*,uint64_t pa,uint64_t connected,const xm_target*,unsigned count);
+ /* Exact Fusion built-ins 0e0f:0002 FS+HS hubs, 0003 FS mouse, 0006 FS keyboard; port mask 0xf0. Caller separately verifies isolated VM and controller identity. */
+ xm_result xm_start_fusion(xm_host*,const xm_bus*,xm_dma*,uint64_t pa);
++/* Set absolute HID scaling to the actual GOP presentation rectangle. */
++bool xm_viewport(xm_host*,unsigned full_w,unsigned full_h,unsigned left,unsigned top,unsigned zoom,unsigned logical_w,unsigned logical_h);
+ xm_result xm_poll(xm_host*,hid_state*);
+ xm_result xm_stop(xm_host*);
+ #endif
+--- a/src/m23_bind.c
++++ b/src/m23_bind.c
+@@ -137,6 +137,9 @@
+  }
+  open_result=r;open_stage=24;if(r!=XM_OK){logn("INIT FAIL",r);logn("STAGE",host.stage);logn("COMPLETION",host.last_cc);halt_result=xm_stop(&host);return false;}
+  if(!hid_init(&input_state,M3_W,M3_H)){(void)xm_stop(&host);return false;}
++ extern void m3_mouse_viewport(unsigned*,unsigned*,unsigned*,unsigned*,unsigned*);
++ unsigned fw,fh,left,top,zoom;m3_mouse_viewport(&fw,&fh,&left,&top,&zoom);
++ if(!xm_viewport(&host,fw,fh,left,top,zoom,M3_W,M3_H)){(void)xm_stop(&host);return false;}
+  open_stage=25;armed=true;dead=false;
+  for(unsigned i=0;i<host.ndev;++i)if(host.dev[i].active)logn("ACTIVE BOOT PROTOCOL",host.dev[i].pipe.proto);
+  m2_log("M23 NATIVE XHCI BOOT KEYBOARD READY AFTER OWN TTBR0\n");return true;
+@@ -169,3 +172,28 @@
+  for(unsigned i=0;i<p&&i<8;++i){char name[]="PORT0";name[4]=(char)('1'+i);
+    m3_usb_progress(name,bread(NULL,op+0x400+16*i));}
+ }
++/* Mouse-only diagnostic; no keyboard data captured or returned. */
++#include "m4_mouse_probe.h"
++void m4_get_mouse_snapshot(m4_mouse_snapshot*out){
++ if(!out)return;*out=(m4_mouse_snapshot){0};
++ out->x=input_state.x;out->y=input_state.y;out->buttons=input_state.buttons;
++ for(unsigned i=0;i<host.ndev;++i){xm_device*d=&host.dev[i];if(d->wanted!=2)continue;
++  out->found=true;out->active=d->active;out->report=d->report_mouse;
++  out->port=d->port;out->slot=d->slot;out->ep_id=d->ep_id;out->iface=d->pipe.iface;
++  out->ep=d->pipe.address;out->interval=d->pipe.interval;out->max_packet=d->pipe.max_packet;
++  out->vid=d->vid;out->pid=d->pid;out->descriptor_length=d->desc_length;out->parser_result=d->desc_parse;
++  out->received=d->mouse_reports;out->result=d->mouse_result;out->raw_length=d->mouse_length;
++  for(unsigned j=0;j<sizeof out->descriptor;++j)out->descriptor[j]=d->desc_sample[j];
++  for(unsigned j=0;j<sizeof out->raw;++j)out->raw[j]=d->mouse_raw[j];
++  out->layout=d->layout;out->config_length=d->config_length;out->config_flags=d->config_flags;out->stage=d->mouse_stage;
++  for(unsigned j=0;j<sizeof out->config;++j)out->config[j]=d->config_sample[j];
++  out->candidates=d->candidate_count;out->selected=d->selected_candidate;
++  for(unsigned k=0;k<d->candidate_count&&k<HR_PIPES;++k){
++   out->candidate[k]=d->candidates[k].pipe;out->candidate_result[k]=d->candidates[k].parse;
++   out->reports[k]=d->candidates[k].reports;out->down[k]=d->candidates[k].down;out->up[k]=d->candidates[k].up;
++   out->buttons_by[k]=d->candidates[k].buttons;out->packet_len[k]=d->candidates[k].length;
++   out->packet_result[k]=d->candidates[k].result;for(unsigned j=0;j<sizeof out->packet[k];++j)out->packet[k][j]=d->candidates[k].packet[j];
++   for(unsigned j=0;j<sizeof out->candidate_desc[k];++j)out->candidate_desc[k][j]=d->candidates[k].raw[j];}
++  return;
++ }
++}
+--- a/src/kernel.c
++++ b/src/kernel.c
+@@ -139,6 +139,11 @@
+ }
+ void m2_log(const char *s){uart(s);}
+ #include "shell.h"
++void m3_mouse_viewport(unsigned *fw,unsigned *fh,unsigned *left,unsigned *top,unsigned *zoom){
++ *fw=h.fb.w;*fh=h.fb.h;unsigned z=h.fb.w/M3_W,y=h.fb.h/M3_H;
++ if(y<z)z=y;if(z>3)z=3;*zoom=z;
++ *left=(h.fb.w-M3_W*z)/2;*top=(h.fb.h-M3_H*z)/2;
++}
+ void m3_present(const uint32_t *pixels,unsigned width,unsigned height){
+  if(!pixels||!width||!height||width>h.fb.w||height>h.fb.h)return;
+  u32 zoom=h.fb.w/width,z=h.fb.h/height;if(z<zoom)zoom=z;if(zoom>3)zoom=3;if(!zoom)return;
+--- /dev/null
++++ b/src/m4_mouse_probe.c
+@@ -0,0 +1,101 @@
++#include "m4_mouse_probe.h"
++#include "shell.h"
++#include "m23_input.h"
++#include "wm.h"
++#include "efi.h"
++#include "font.h"
++static uint32_t px[M3_W*M3_H];
++static wm_canvas canvas;
++static char text[64];static size_t used;
++static void reset(void){used=0;text[0]=0;}
++static void add(const char*s){while(*s&&used+1<sizeof text)text[used++]=*s++;text[used]=0;}
++static void hex(unsigned v,unsigned digits){static const char d[]="0123456789ABCDEF";while(digits&&used+1<sizeof text){--digits;text[used++]=d[(v>>(digits*4u))&15u];}text[used]=0;}
++static void draw(unsigned x,unsigned y,const char*s,uint32_t color){
++ for(;*s&&x+5<M3_W;x+=6){unsigned c=(uint8_t)*s++;if(c<32||c>126)c='?';
++  for(unsigned j=0;j<7;++j)for(unsigned i=0;i<5;++i)if(font[c-32][j]&(1u<<(4-i)))wm_pixel(&canvas,(int)(x+i),(int)(y+j),color);}
++}
++static void row(unsigned y){draw(5,y,text,0xeee9cf);reset();}
++static void rawrow(unsigned y,const uint8_t*p,unsigned n){
++ for(unsigned i=0;i<n;++i){hex(p[i],2);add(" ");}
++ row(y);
++}
++static unsigned page;
++static unsigned config_pages(const m4_mouse_snapshot*d){unsigned n=(d->config_length+95)/96;return n>3?3:n?n:1;}
++static void present(const m4_mouse_snapshot*d){
++ wm_surface surf={px,M3_W*M3_H,M3_W,M3_W,M3_H};wm_canvas_for(&canvas,&surf);
++ wm_fill(&canvas,(wm_rect){0,0,M3_W,M3_H},0x172b3b);
++ wm_fill(&canvas,(wm_rect){3,3,M3_W-3,17},0x163b66);
++ draw(8,6,"M4 MOUSE PROBE2   F9 PAGE / F10 CLOSE",0xffffff);
++ reset();add("VID:PID ");hex(d->vid,4);add(":");hex(d->pid,4);add("  PORT ");hex(d->port,2);add(" SLOT ");hex(d->slot,2);row(21);
++ add("ACTIVE ");add(d->active?"YES":"NO");add("  MODE ");add(d->report?"REPORT":"BOOT / NONE");
++ add("  FOUND ");add(d->found?"YES":"NO");row(31);
++ add("IF ");hex(d->iface,2);add(" EP ");hex(d->ep,2);add(" INT ");hex(d->interval,2);
++ add(" PKT ");hex(d->max_packet,2);row(41);
++ if(page>0){
++  unsigned pg=page-1,cp=config_pages(d);
++  if(pg<cp){
++    add("CONFIG LEN ");hex(d->config_length,4);add("  LOOKUP ");hex(d->config_flags,2);add(" STAGE ");hex(d->stage,2);row(51);
++    add("BOOT BIT1 REPORT BIT2 CHOSEN BIT4  PAGE ");hex(pg,1);row(61);
++    unsigned start=pg*96,end=d->config_length;if(end>sizeof d->config)end=sizeof d->config;
++    if(end>start+96)end=start+96;
++    draw(5,73,"CONFIGURATION DESCRIPTOR RAW:",0x8dd9e4);
++    for(unsigned j=start;j<end;j+=16)rawrow(83+(j-start)/16*10,d->config+j,end-j>16?16:end-j);
++  }else{
++   unsigned k=pg-cp;
++   if(k<d->candidates&&k<HR_PIPES){
++    const hr_pipe*q=&d->candidate[k];
++    add("CANDIDATE ");hex(k,1);add(" IF ");hex(q->iface,2);add(" EP ");hex(q->address,2);add(" PARSE ");hex(d->candidate_result[k],3);row(51);
++    add("REPORT DESC LEN ");hex(q->report_length,4);add(" CHOSEN ");add(d->active&&d->selected==k?"YES":"NO");row(61);
++    draw(5,73,"REPORT DESCRIPTOR RAW FIRST 96 BYTES:",0x8dd9e4);
++    unsigned end=q->report_length;if(end>96)end=96;
++    for(unsigned j=0;j<end;j+=16)rawrow(83+j/16*10,d->candidate_desc[k]+j,end-j>16?16:end-j);
++   }
++  }
++  add("CANDIDATES ");hex(d->candidates,1);add(" CHOSEN ");hex(d->selected,1);add(" REPORTS ");hex(d->received,8);row(150);
++  add("CURSOR ");hex((unsigned)d->x,3);add("/");hex((unsigned)d->y,3);add(" BTNS ");hex(d->buttons,2);row(164);
++  draw(5,181,"F9 NEXT PAGE; F10 SAFE SHUTDOWN",0xffffff);
++  m3_present(px,M3_W,M3_H);return;
++ }
++ add("DESC LEN ");hex(d->descriptor_length,4);add("  PARSE ");hex(d->parser_result,3);row(51);
++ for(unsigned i=0;i<d->layout.count&&i<HR_IDS;++i)if(d->layout.ids[i].x.width){
++  const hr_id*q=&d->layout.ids[i];add("ID ");hex(q->id,2);add(q->x.relative?" REL ":" ABS ");
++  add("X ");hex(q->x.bit,3);add("/");hex(q->x.width,2);add(" Y ");hex(q->y.bit,3);add("/");hex(q->y.width,2);row(61);break;}
++ draw(5,73,"EP COUNT DOWN UP BTN RESULT",0x8dd9e4);
++ for(unsigned i=0;i<d->candidates&&i<HR_PIPES;++i){
++  hex(d->candidate[i].address,2);add(" ");hex(d->reports[i],8);add(" ");hex(d->down[i],4);add(" ");hex(d->up[i],4);add(" ");hex(d->buttons_by[i],2);add(" ");hex(d->packet_result[i],2);row(83+i*20);
++  unsigned n=d->packet_len[i]>8?8:d->packet_len[i];rawrow(93+i*20,d->packet[i],n);}
++
++ add("MOUSE REPORTS ");hex(d->received,8);add("  RESULT ");hex(d->result,2);row(116);
++ add("LATEST RAW ");hex(d->raw_length,2);add(" BYTES:");row(126);
++ unsigned m=d->raw_length>16?16:d->raw_length;rawrow(136,d->raw,m);
++ add("CURSOR X ");hex((unsigned)d->x,4);add(" Y ");hex((unsigned)d->y,4);add(" BUTTONS ");hex(d->buttons,2);row(148);
++ wm_fill(&canvas,(wm_rect){7,161,313,232},0x304b56);
++ wm_frame(&canvas,(wm_rect){7,161,313,232},0xf4bc6a);
++ if(d->active){
++  int x=9+d->x*300/(M3_W-1),y=163+d->y*66/(M3_H-1);
++  uint32_t c=d->buttons?0xffcc00:0xffffff;
++  wm_line(&canvas,x-4,y,x+4,y,c);wm_line(&canvas,x,y-4,x,y+4,c);
++ }
++ m3_present(px,M3_W,M3_H);
++}
++static void log_report(const m4_mouse_snapshot*d){
++ reset();add("M4 MOUSE REPORTS ");hex(d->received,8);add(" X ");hex((unsigned)d->x,4);add(" Y ");hex((unsigned)d->y,4);add(" BTN ");hex(d->buttons,2);add("\n");m2_log(text);
++}
++int m4_mouse_probe(void){
++ m4_mouse_snapshot s;m4_get_mouse_snapshot(&s);page=s.active?0:1;present(&s);m2_log("M4 MOUSE PROBE READY\n");
++ reset();add("M4 MOUSE ACTIVE ");add(s.active?"YES":"NO");add(s.report?" REPORT\n":" BOOT/NONE\n");m2_log(text);
++ uint32_t seen=s.received;uint64_t freq;__asm__ volatile("mrs %0,cntfrq_el0":"=r"(freq));
++ uint64_t stamp=0;
++ for(;;){
++   hid_event e;int r=m3_poll_input(&e);if(r<0){(void)m23_close_input();return 0;}
++   if(r>0&&e.kind==HID_KEY_DOWN&&e.usage==0x42u){
++     m4_get_mouse_snapshot(&s);unsigned pages=1+config_pages(&s)+s.candidates;
++     page=(page+1)%pages;present(&s);
++   }
++   if(r>0&&e.kind==HID_KEY_DOWN&&e.usage==0x43u){m2_log("M4 MOUSE PROBE EXIT\n");return m23_close_input();}
++   uint64_t now;__asm__ volatile("isb; mrs %0,cntvct_el0":"=r"(now));
++   if(now-stamp>=freq/10u){stamp=now;m4_get_mouse_snapshot(&s);
++     if(seen!=s.received){seen=s.received;log_report(&s);present(&s);}}
++   if(!r)m3_idle();
++ }
++}
+--- /dev/null
++++ b/src/m4_mouse_probe.h
+@@ -0,0 +1,19 @@
++#ifndef M4_MOUSE_PROBE_H
++#define M4_MOUSE_PROBE_H
++#include "hid.h"
++#include "hid_report.h"
++typedef struct{
++ bool found,active,report;
++ unsigned port,slot,ep_id,iface,ep,interval,max_packet;
++ uint16_t vid,pid;
++ unsigned descriptor_length,parser_result,received,result,raw_length;
++ uint8_t descriptor[128],raw[64];
++ unsigned config_length,config_flags,stage;uint8_t config[256];
++ unsigned candidates,selected;hr_pipe candidate[HR_PIPES];unsigned candidate_result[HR_PIPES];uint8_t candidate_desc[HR_PIPES][128];
++ uint32_t reports[HR_PIPES],down[HR_PIPES],up[HR_PIPES],packet_result[HR_PIPES];uint8_t buttons_by[HR_PIPES],packet_len[HR_PIPES],packet[HR_PIPES][64];
++ hr_mouse layout;
++ int32_t x,y;uint8_t buttons;
++} m4_mouse_snapshot;
++void m4_get_mouse_snapshot(m4_mouse_snapshot*);
++int m4_mouse_probe(void);
++#endif
