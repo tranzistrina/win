@@ -1,0 +1,3 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -Isrc -I../app -I../ne -I../x86 -I../win16 -I../tasking/src -I../fat/include -I../fileapi/include -Ibuild -O1 -g -fno-omit-frame-pointer -fno-pie -no-pie -fsanitize=address,undefined src/launcher.c tests/check.c ../app/app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c ../fat/src/w31fat.c ../fat/examples/ram_device.c ../fileapi/src/w16file.c tests/main.c -o "build/san-launcher"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/san-launcher"
+LAUNCHER PASS (43 checks; failure line 0)
