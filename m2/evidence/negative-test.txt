@@ -1,0 +1,3 @@
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E5D0000; own translation, guard, read-only and memory checks
+PASS corrupt NE rejected before relocation, execution or window display; native kernel still alive
+PASS native framebuffer after successful ExitBootServices + native MMU switch

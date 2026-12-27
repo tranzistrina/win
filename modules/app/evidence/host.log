@@ -1,0 +1,6 @@
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2  -I. -I../ne -I../x86 -I../win16 -I../tasking/src -Ibuild app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c tests/test_app.c -o "build/test-app"
+"build/test-app"
+Win16 app runtime: 224 checks, 12 native configure/cleanup pairs, 2 original executable fixtures
+cc -std=c11 -Wall -Wextra -Wpedantic -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer  -I. -I../ne -I../x86 -I../win16 -I../tasking/src -Ibuild app.c ../ne/ne.c ../x86/x86.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c ../tasking/src/task.c tests/test_app.c -o "build/test-app-san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 "build/test-app-san"
+Win16 app runtime: 224 checks, 12 native configure/cleanup pairs, 2 original executable fixtures

@@ -1,0 +1,3 @@
+cc -std=c11 -g -Wall -Wextra -Wpedantic -Werror -O1 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -fno-pie -no-pie resapi.c ../ne/ne.c ../win16/memory.c ../win16/local.c ../win16/objects.c ../win16/dispatch.c tests/fixture.c tests/test_res.c -o "build/san"
+ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 "build/san"
+PASS resapi: 147645 assertions (actual Pascal dispatch + NE fixture + limits)

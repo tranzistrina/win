@@ -11,7 +11,7 @@
 - Компоненты: [FAT12/16](modules/fat), [NE loader](modules/ne), [x86-16 CPU](modules/x86), [KERNEL Win16](modules/win16), [окна / raster](modules/window), [scheduler](modules/tasking).
 - [Сквозной тест](modules/integration): оригинальный Win16 NE EXE, 14 гостевых инструкций, 2 импорта, 5 квантов, проверка гостевого стека и пикселей. Хост и freestanding ARM64 QEMU PASS. Это самостоятельный тест модулей, а не утверждение, что M1.2 уже запускает приложения.
 
-M1.1/M1.2 ещё не запускались на Fusion. Распакуйте ISO.gz (`gunzip -k файл.iso.gz`) и сверяйте контрольную сумму исходного ISO. Следующий этап M2 — интеграция NE в загрузочный образ; полноценная совместимость приложений, устройства, DOS, полноценные Win16 API и оконные сообщения ещё не завершены.
+M1.1/M1.2 ещё не запускались на Fusion. Распакуйте ISO.gz (`gunzip -k файл.iso.gz`) и сверяйте контрольную сумму исходного ISO. **[M2.0](m2/README.md)**: оптическая загрузка ARM64, ExitBootServices, свой MMU, исполнение оригинального NE EXE и вывод окна; 129 600 пикселей совпали с эталоном. [ISO.gz](m2/dist/inh-desk-arm64-m2.iso.gz). Протестировано в QEMU ramfb; Fusion не проверен. Новые автономные модули: [app runtime](modules/app), [File API](modules/fileapi), [USER/GDI](modules/usergdi), [Resources](modules/resapi), [NE File API end-to-end](modules/app-filetest). Полноценная совместимость приложений, устройства, DOS, полноценные Win16 API и оконные сообщения ещё не завершены.
 
 ## Историческая документация M0.1
 **Framebuffer correction:** см. [M0.1](docs/M01.md) и фактические скриншоты двух QEMU-путей в `evidence/`. Исторические результаты первоначального M0 не являются тестами текущего ISO.

@@ -1,0 +1,4 @@
+  Class:                             ELF64
+  Machine:                           AArch64
+build/cross/link-probe.efi: PE32+ executable for EFI (application), ARM64, 4 sections
+RESAPI ARM64 ELF/PE LINK PASS (PE link-only; no runtime libraries)

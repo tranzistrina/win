@@ -1,0 +1,1 @@
+PASS unsupported linear framebuffer safely rejected before ExitBootServices; no guest started

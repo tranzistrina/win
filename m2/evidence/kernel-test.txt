@@ -1,0 +1,4 @@
+PASS active TTBR0 changed 0000000047FFF000 -> 000000004E5D0000; own translation, guard, read-only and memory checks
+PASS all 129600 scaled GOP pixels exactly match independent host integration render
+PASS NE relocation, cooperative x86 CPU, two Win16 API calls, Pascal stack, native WM and GOP pixels
+PASS native framebuffer after successful ExitBootServices + native MMU switch

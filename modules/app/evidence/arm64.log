@@ -1,0 +1,2 @@
+build/app-probe.elf: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, not stripped
+ARM64 app runtime PASS: PROBE, NE named/ordinal import dedup, Pascal calls, RX mapping, rollback, traps and budgets
