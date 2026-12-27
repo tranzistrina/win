@@ -1,0 +1,7 @@
+==61==LeakSanitizer has encountered a fatal error.
+==61==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
+==61==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)
+New 1 MiB dedicated disk original.img; UUID 39332438-2dc0-4e49-8727-df53123eabc1; generation 1
+==136==LeakSanitizer has encountered a fatal error.
+==136==HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
+==136==HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)

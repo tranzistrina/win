@@ -1,0 +1,15 @@
+Exact optical ISO SHA256 fc642c78e73a436e33a8546116051c0f81a38cbbac18e9a43a884b95c981155a,
+actual MacBook Air Apple Silicon VMware Fusion on isolated VM, no data disk,
+no network, virtual xHCI only. Classic desktop 640x480 centered in GOP.
+Displayed rear File Manager, Program Manager at lower right and layered Main
+and Accessories windows. Original local artwork and bitmap font, no Windows
+assets. Actual mouse cursor aligned. CALC tested via keyboard C,7,Shift+8,8,
+Enter displayed 56; via mouse C,7,+,2,= displayed 9; Alt+F4 exit0.
+Double-click Clock icon, mouse Start -> RUNNING/00:00.500, Pause -> PAUSED/
+00:00.904; Alt+F4 exit0. Double-click Notes, a,b,Backspace,c, F2 Save/Exit
+exit0/RAM only. File Manager clicked rear title, then C: drive: NOTES.TXT size
+2 bytes; double-click opened actual file viewer showing ac. F10 green safe
+power off; host powered off exact test VM and closed window, vmrun list 0.
+A title drag on calculator did not visibly move it in this run; native window
+drag and group controls were explicitly tested in QEMU. This is a working
+prototype, not pixel-exact original Win3.x/NT3.1 nor complete compatibility.
