@@ -1,0 +1,2 @@
+PASS optical UEFI, ExitBootServices, native xHCI enumeration/EP0 and boot mouse
+PASS external USB movement -> window-local coordinates, left click -> GOP color and unplug synthesizes button-up

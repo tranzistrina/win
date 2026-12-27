@@ -1,0 +1,14 @@
+Real Fusion on owner Mac (independently operated by root agent; no Mac VM action performed by USB subagent)
+Read-only discovery v1, SHA-256 3d0b5d666336d5e35a2133bee201d94e67fb9dffe020cb558c1f9d4971253b89: PASSED.
+ACPI flags 0F; xHCI 15AD:077A SUB 077A15AD BDF 0000:02:00.0 REV00 CMD0006 BAR LO/HI 3FD00004 00000000.
+ECAM 0000000040200000 ID-MAPPED; BAR0 000000003FD00000 LEN 00080000 TRANSL 0 IDENTITY YES FLAGS0000.
+CAP01200020 HCS1 08001F7F HCS2 0000007F HCC1 0388F081; DB 00000820 RT 00000A20; RUN/CTRL 00000001 USBSTS00000018.
+P05=00000603 P06=00000603 P07=00000603 P08=00000E03; Connected ports04/08 Protocol0320 PORTS0401 Protocol0200 PORTS0405; USB controllers01 xHCI displayed01. No USBLEGSUP line.
+VM UI USB disconnected, no physical USB attached; usb.present FALSE, usb_xhci.present TRUE, generic.autoconnect FALSE, defaultAllow FALSE.
+Host log confirmed four VMware builtin devices: 0E0F:0003 FS virtual mouse, 0E0F:0006 FS virtual keyboard, 0E0F:0002 FS and HS virtual hubs; no other attached USB. Host log reports virtual mouse at USB port4, virtual hubs port6 and7 (zero-based); no per-port assumption required by driver.
+Read-only firmware descriptor inventory v2 SHA-256 4966039df2706996bd7ef2d0e175336b11386800cb0ba60e0ad1a4201ab1382c: black screen; QEMU PASS only. No controller writes.
+Standalone active lab SHA-256 7cc5989da318b6b1c94d42cf3fae19bb88500d339b58b0c589f7be0a13683200: black screen in Fusion, VM host log "Guest: Firmware has transitioned to runtime" confirms EBS. QEMU real dual HID PASS.
+Initial merged M3 Fusion candidate SHA-256 808961cde898db67412fd0a6217b7c6f0563f01b8a29852ca10dc169f104bbcf: failed pre-EBS; EFI SATA CD attempted, screen changed to 800x600, boot manager "No operating system was found" and status Not Found.
+Merged M3 diag2 SHA-256 17e75e252b795c2f184348228a0ed6a6f76d0a5decd2fc23b51b0efb320803cb: progressed through actual ExitBootServices and final red title "Desktop stopped - check device status"; asserted kernel allocator/BRK/TTBR0/timer passed based on branch taken. No menu, no proven USB input. Earlier cleanup cleared the detailed stage.
+Final diag3 SHA-256 76ad9402a117bb8ca0269799a8a6a10c56f00c0a26fa4a484b162605ad3b44a6: owner Mac went offline BEFORE testing. Do not mark Fusion working. It preserves 48 recent trace lines plus final state and safe read-only USB port snapshot. Reconnect same isolated VM, boot this ISO, take full frame on red failure before retrying.
+Observed screenshot and VM logs were reviewed by parent on Mac, not collected directly by this worker. Cloud evidence separately proves QEMU tests; does not prove Fusion runtime input.
